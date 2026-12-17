@@ -84,3 +84,6 @@ $string['snaptolerance'] = 'Snap distance';
 $string['snaptolerance_help'] = 'How near its correct place a piece must be dropped to snap into place and count as correct. Strict is a tenth of a piece, Normal a fifth, Generous almost a third.';
 $string['snaptolerance_setting'] = 'Default snap distance for new questions.';
 $string['summarise'] = '{$a->right} of {$a->total} pieces placed correctly';
+$string['turnhelp'] = 'Choose a piece, then turn it. You can also double-click or double-tap a piece to turn it.';
+$string['turnleft'] = 'Turn left';
+$string['turnright'] = 'Turn right';

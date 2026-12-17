@@ -37,6 +37,9 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
     /** Board size used when the picture is missing. */
     const DEFAULT_BOARD_SIZE = 600;
 
+    /** Degrees a piece turns at a time when the site allows free rotation. */
+    const FREE_ROTATION_STEP = 15;
+
     #[\Override]
     public function formulation_and_controls(question_attempt $qa, question_display_options $options) {
         /** @var qtype_jigsaw_question $question */
@@ -95,8 +98,19 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
             $summary = $question->summarise_response($response) ?? '';
         }
 
+        $traysize = qtype_jigsaw_question::TRAY_GAP + qtype_jigsaw_question::TRAY_WIDTH;
+        $canmove = !$options->readonly;
         $context = [
             'id' => $idprefix,
+            'canmove' => $canmove,
+            'canturn' => $canmove && $question->allowrotation,
+            'numrows' => (int) $question->numrows,
+            'numcols' => (int) $question->numcols,
+            'snaptolerance' => (float) $question->snaptolerance,
+            'allowrotation' => $question->allowrotation ? 1 : 0,
+            'rotationstep' => get_config('qtype_jigsaw', 'freerotation') ? self::FREE_ROTATION_STEP : 90,
+            'minx' => -$traysize,
+            'maxx' => 1 + $traysize,
             'questiontext' => $question->format_questiontext($qa),
             'readonly' => $options->readonly,
             'viewbox' => implode(' ', array_map([self::class, 'format_number'], $viewbox)),
@@ -114,6 +128,9 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
             'nopicture' => !$picture,
         ];
         $output = $this->render_from_template('qtype_jigsaw/question', $context);
+        if ($canmove) {
+            $this->page->requires->js_call_amd('qtype_jigsaw/jigsaw', 'init', [$idprefix]);
+        }
 
         if ($qa->get_state() == question_state::$invalid) {
             $output .= html_writer::div($question->get_validation_error($response), 'validationerror');

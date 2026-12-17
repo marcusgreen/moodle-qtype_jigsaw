@@ -1,6 +1,6 @@
 /* The puzzle: one SVG sized to the board and its trays. The aspect ratio is
    set inline from the viewBox so the page does not jump as the picture loads. */
-.que.jigsaw .jigsaw {
+.que.jigsaw .jigsaw-stage {
     position: relative;
     width: 100%;
     max-width: 60rem;
@@ -12,8 +12,43 @@
     width: 100%;
     height: 100%;
     overflow: visible;
-    touch-action: none;
     user-select: none;
+}
+
+/* Dragging a piece must not scroll the page on touch screens. */
+.que.jigsaw .jigsaw-question:not(.jigsaw-readonly) .jigsaw-svg {
+    touch-action: none;
+}
+
+.que.jigsaw .jigsaw-question:not(.jigsaw-readonly) .jigsaw-piece {
+    cursor: grab;
+}
+
+.que.jigsaw .jigsaw-piece-dragging {
+    cursor: grabbing;
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+
+.que.jigsaw .jigsaw-piece-selected .jigsaw-piece-outline {
+    stroke: var(--bs-primary, #0f6cbf);
+    stroke-width: 3;
+}
+
+.que.jigsaw .jigsaw-piece-snapped .jigsaw-piece-outline {
+    stroke: rgba(0, 0, 0, 0.2);
+}
+
+.que.jigsaw .jigsaw-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.que.jigsaw .jigsaw-turn-help {
+    color: var(--bs-secondary-color, #6c757d);
+    font-size: 0.875rem;
 }
 
 .que.jigsaw .jigsaw-board {

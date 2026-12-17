@@ -206,4 +206,31 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
             $html
         );
     }
+
+    public function test_attempt_has_settings_for_the_javascript(): void {
+        $this->resetAfterTest();
+        set_config('freerotation', 1, 'qtype_jigsaw');
+        $this->start('deferredfeedback', ['allowrotation' => true, 'snaptolerance' => 0.3]);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+
+        $this->assertStringContainsString('data-numrows="3" data-numcols="3"', $html);
+        $this->assertStringContainsString('data-snaptolerance="0.3" data-allowrotation="1" data-rotationstep="15"', $html);
+        $this->assertStringContainsString('data-minx="-0.55" data-maxx="1.55"', $html);
+        $this->assertStringContainsString(get_string('turnleft', 'qtype_jigsaw'), $html);
+        $this->assertStringContainsString(get_string('turnright', 'qtype_jigsaw'), $html);
+    }
+
+    public function test_no_turn_buttons_without_rotation_or_in_review(): void {
+        $this->start('deferredfeedback');
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString('data-allowrotation="0" data-rotationstep="90"', $html);
+        $this->assertStringNotContainsString(get_string('turnleft', 'qtype_jigsaw'), $html);
+
+        $this->question->allowrotation = true;
+        $this->finish();
+        $this->displayoptions->readonly = true;
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringNotContainsString(get_string('turnleft', 'qtype_jigsaw'), $html);
+        $this->assertStringContainsString('jigsaw-readonly', $html);
+    }
 }

@@ -25,20 +25,189 @@
 /**
  * Generates the output for jigsaw questions.
  *
+ * The puzzle is drawn on the server as one SVG: the board in the middle, the
+ * trays either side and each piece clipped from the picture by its outline.
+ * Pieces are drawn where the response puts them, or where they started.
+ *
  * @package    qtype_jigsaw
  * @copyright  2026 Marcus Green
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
+    /** Board size used when the picture is missing. */
+    const DEFAULT_BOARD_SIZE = 600;
+
     #[\Override]
     public function formulation_and_controls(question_attempt $qa, question_display_options $options) {
+        /** @var qtype_jigsaw_question $question */
         $question = $qa->get_question();
-        $questiontext = $question->format_questiontext($qa);
-        return html_writer::div($questiontext, 'qtext');
+        $response = $qa->get_last_qt_data();
+        $picture = $this->get_picture($qa);
+
+        $width = $picture->width ?? self::DEFAULT_BOARD_SIZE;
+        $height = $picture->height ?? self::DEFAULT_BOARD_SIZE;
+        $shapes = new \qtype_jigsaw\shapes(
+            (int) $question->numrows,
+            (int) $question->numcols,
+            $width,
+            $height,
+            (int) $question->shapeseed,
+            (int) $question->piecestyle
+        );
+
+        $idprefix = $qa->get_outer_question_div_unique_id() . '-jigsaw';
+        $showcorrectness = $options->readonly && $options->correctness;
+        $markradius = min($width / $question->numcols, $height / $question->numrows) * 0.15;
+
+        $pieces = [];
+        for ($n = 0; $n < $question->get_num_pieces(); $n++) {
+            $position = $this->get_piece_position($question, $response, $n);
+            [$correctx, $correcty] = $question->get_correct_position($n);
+            $piece = [
+                'n' => $n,
+                'label' => get_string('piecelabel', 'qtype_jigsaw', $n + 1),
+                'path' => $shapes->get_path($n),
+                'clipid' => $idprefix . '-clip-' . $n,
+                'translate' => self::format_number(($position[0] - $correctx) * $width) . ' ' .
+                    self::format_number(($position[1] - $correcty) * $height),
+                'rotate' => self::format_number($position[2]),
+                'centrex' => self::format_number(($correctx + 0.5 / $question->numcols) * $width),
+                'centrey' => self::format_number(($correcty + 0.5 / $question->numrows) * $height),
+                'fieldname' => $qa->get_qt_field_name($question->field($n)),
+                'value' => $question->format_piece($position),
+            ];
+            if ($showcorrectness) {
+                $correct = $question->is_piece_correct($n, $response);
+                $piece['correct'] = $correct;
+                $piece['incorrect'] = !$correct;
+                $piece['marklabel'] = get_string($correct ? 'piececorrect' : 'pieceincorrect', 'qtype_jigsaw', $n + 1);
+            }
+            $pieces[] = $piece;
+        }
+
+        // The trays either side of the board, with room for tabs all round.
+        $overhang = $shapes->get_overhang();
+        $traywidth = (qtype_jigsaw_question::TRAY_GAP + qtype_jigsaw_question::TRAY_WIDTH) * $width;
+        $viewbox = [-$traywidth - $overhang, -$overhang, $width + 2 * ($traywidth + $overhang), $height + 2 * $overhang];
+
+        $summary = '';
+        if ($showcorrectness) {
+            $summary = $question->summarise_response($response) ?? '';
+        }
+
+        $context = [
+            'id' => $idprefix,
+            'questiontext' => $question->format_questiontext($qa),
+            'readonly' => $options->readonly,
+            'viewbox' => implode(' ', array_map([self::class, 'format_number'], $viewbox)),
+            'aspectratio' => self::format_number($viewbox[2]) . ' / ' . self::format_number($viewbox[3]),
+            'width' => self::format_number($width),
+            'height' => self::format_number($height),
+            'imageurl' => $picture ? $picture->url->out(false) : '',
+            'imagealt' => $question->imagealt,
+            'guidefaint' => $question->showguide == qtype_jigsaw_question::GUIDE_FAINT,
+            'guidegrid' => $question->showguide == qtype_jigsaw_question::GUIDE_GRID,
+            'markradius' => self::format_number($markradius),
+            'markscale' => self::format_number($markradius * 0.6),
+            'pieces' => $pieces,
+            'summary' => $summary,
+            'nopicture' => !$picture,
+        ];
+        $output = $this->render_from_template('qtype_jigsaw/question', $context);
+
+        if ($qa->get_state() == question_state::$invalid) {
+            $output .= html_writer::div($question->get_validation_error($response), 'validationerror');
+        }
+        return $output;
+    }
+
+    /**
+     * Where to draw a piece: where the response puts it, else where it started.
+     *
+     * @param qtype_jigsaw_question $question
+     * @param array $response
+     * @param int $n the piece number.
+     * @return array [x, y, r].
+     */
+    protected function get_piece_position(qtype_jigsaw_question $question, array $response, int $n): array {
+        $position = $question->parse_piece($response[$question->field($n)] ?? null);
+        if ($position !== null) {
+            return $position;
+        }
+        if (isset($question->scatter[$n])) {
+            return $question->scatter[$n];
+        }
+        // No saved scatter (an attempt started before the question had one): the left tray.
+        return [-qtype_jigsaw_question::TRAY_GAP - 1 / $question->numcols, 0, 0];
+    }
+
+    /**
+     * The picture's URL and size.
+     *
+     * @param question_attempt $qa
+     * @return stdClass|null url, width and height, or null if there is no picture.
+     */
+    protected function get_picture(question_attempt $qa): ?stdClass {
+        $question = $qa->get_question();
+        $files = get_file_storage()->get_area_files(
+            $question->contextid,
+            'qtype_jigsaw',
+            qtype_jigsaw::FILEAREA_IMAGE,
+            $question->id,
+            'id',
+            false
+        );
+        $file = reset($files);
+        if (!$file) {
+            return null;
+        }
+        $info = $file->get_imageinfo();
+        return (object) [
+            'url' => moodle_url::make_pluginfile_url(
+                $question->contextid,
+                'qtype_jigsaw',
+                qtype_jigsaw::FILEAREA_IMAGE,
+                $qa->get_usage_id() . '/' . $qa->get_slot() . '/' . $question->id,
+                $file->get_filepath(),
+                $file->get_filename()
+            ),
+            'width' => $info ? (float) $info['width'] : self::DEFAULT_BOARD_SIZE,
+            'height' => $info ? (float) $info['height'] : self::DEFAULT_BOARD_SIZE,
+        ];
+    }
+
+    /**
+     * A number for SVG attributes, to 2 decimal places.
+     *
+     * @param float $number
+     * @return string
+     */
+    protected static function format_number(float $number): string {
+        return (string) round($number, 2);
+    }
+
+    #[\Override]
+    protected function num_parts_correct(question_attempt $qa) {
+        [$right] = $qa->get_question()->get_num_parts_right($qa->get_last_qt_data());
+        return get_string('numpartscorrect', 'qtype_jigsaw', $right);
     }
 
     #[\Override]
     public function specific_feedback(question_attempt $qa) {
         return $this->combined_feedback($qa);
+    }
+
+    #[\Override]
+    public function correct_response(question_attempt $qa) {
+        $picture = $this->get_picture($qa);
+        if (!$picture) {
+            return '';
+        }
+        $image = html_writer::empty_tag('img', [
+            'src' => $picture->url,
+            'alt' => $qa->get_question()->imagealt,
+            'class' => 'jigsaw-correct-image img-fluid',
+        ]);
+        return html_writer::div(get_string('correctanswer', 'qtype_jigsaw'), 'jigsaw-correct-label') . $image;
     }
 }

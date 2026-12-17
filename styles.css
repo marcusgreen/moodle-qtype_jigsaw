@@ -1,0 +1,77 @@
+/* The puzzle: one SVG sized to the board and its trays. The aspect ratio is
+   set inline from the viewBox so the page does not jump as the picture loads. */
+.que.jigsaw .jigsaw {
+    position: relative;
+    width: 100%;
+    max-width: 60rem;
+    margin-top: 1rem;
+}
+
+.que.jigsaw .jigsaw-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    touch-action: none;
+    user-select: none;
+}
+
+.que.jigsaw .jigsaw-board {
+    fill: var(--bs-light, #f8f9fa);
+    stroke: var(--bs-secondary, #6c757d);
+    stroke-width: 2;
+}
+
+.que.jigsaw .jigsaw-guide-image {
+    opacity: 0.25;
+}
+
+.que.jigsaw .jigsaw-guide-grid path {
+    fill: none;
+    stroke: var(--bs-secondary, #6c757d);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+}
+
+.que.jigsaw .jigsaw-piece-fill {
+    fill: var(--bs-gray-400, #ced4da);
+}
+
+.que.jigsaw .jigsaw-piece-outline {
+    fill: none;
+    stroke: rgba(0, 0, 0, 0.45);
+    stroke-width: 1;
+}
+
+/* Review: a tick or a cross on each piece, so correctness does not rely on colour. */
+.que.jigsaw .jigsaw-mark circle {
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+.que.jigsaw .jigsaw-piece-correct .jigsaw-mark circle {
+    fill: var(--bs-success, #357a32);
+}
+
+.que.jigsaw .jigsaw-piece-incorrect .jigsaw-mark circle {
+    fill: var(--bs-danger, #ca3120);
+}
+
+.que.jigsaw .jigsaw-mark path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.que.jigsaw .jigsaw-summary {
+    margin-top: 0.5rem;
+}
+
+.que.jigsaw .jigsaw-correct-image {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    margin-top: 0.5rem;
+}

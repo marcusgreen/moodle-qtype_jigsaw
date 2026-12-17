@@ -62,6 +62,8 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     const TRAY_WIDTH = 0.5;
     /** Gap between the board and each tray, as a fraction of the board width. */
     const TRAY_GAP = 0.05;
+    /** How far a piece may be nudged from its slot in a tray, as a fraction of the space it has. */
+    const SCATTER_JITTER = 0.25;
     /** Positions further than this from the board, in board sizes, are clamped. */
     const POSITION_LIMIT = 3;
     /** Allowance for rounding when comparing positions. */
@@ -158,10 +160,12 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     }
 
     /**
-     * Random starting positions in the trays to the left and right of the board.
+     * Starting positions in the trays to the left and right of the board.
      *
      * Every piece starts off the board, so none starts in its correct cell.
-     * Pieces are shared out between the two trays at random.
+     * Each tray is a grid of slots, spread evenly so that pieces overlap as
+     * little as the tray allows. Pieces are dealt to the slots at random and
+     * nudged a little so the trays do not look too tidy.
      *
      * @return array piece number => [x, y, r].
      */
@@ -171,12 +175,26 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
         $pieces = range(0, $this->get_num_pieces() - 1);
         shuffle($pieces);
 
+        // Left tray then right tray, each TRAY_WIDTH wide and TRAY_GAP from the board.
+        $trays = [-self::TRAY_GAP - self::TRAY_WIDTH, 1 + self::TRAY_GAP];
+        $slotcols = max(1, (int) floor(self::TRAY_WIDTH / $width));
+        $pertray = (int) ceil(count($pieces) / 2);
+        $slotrows = (int) ceil($pertray / $slotcols);
+        $stepx = $slotcols > 1 ? (self::TRAY_WIDTH - $width) / ($slotcols - 1) : 0;
+        $stepy = $slotrows > 1 ? (1 - $height) / ($slotrows - 1) : 0;
+        $jitterx = min($stepx ?: self::TRAY_WIDTH - $width, $width) * self::SCATTER_JITTER;
+        $jittery = min($stepy ?: 1 - $height, $height) * self::SCATTER_JITTER;
+
         $scatter = [];
         foreach ($pieces as $i => $n) {
-            // Left tray then right tray, each TRAY_WIDTH wide and TRAY_GAP from the board.
-            $offset = self::random_fraction() * (self::TRAY_WIDTH - $width);
-            $x = $i % 2 ? 1 + self::TRAY_GAP + $offset : -self::TRAY_GAP - self::TRAY_WIDTH + $offset;
-            $y = self::random_fraction() * (1 - $height);
+            $slot = intdiv($i, 2);
+            $left = $trays[$i % 2] + ($slotcols > 1 ? ($slot % $slotcols) * $stepx : (self::TRAY_WIDTH - $width) / 2);
+            $top = $slotrows > 1 ? intdiv($slot, $slotcols) * $stepy : (1 - $height) / 2;
+            $x = $left + (2 * self::random_fraction() - 1) * $jitterx;
+            $y = $top + (2 * self::random_fraction() - 1) * $jittery;
+            // Keep the nudged piece inside its tray.
+            $x = max($trays[$i % 2], min($trays[$i % 2] + self::TRAY_WIDTH - $width, $x));
+            $y = max(0, min(1 - $height, $y));
             $r = $this->allowrotation ? 90 * random_int(0, 3) : 0;
             $scatter[$n] = [round($x, 4), round($y, 4), $r];
         }

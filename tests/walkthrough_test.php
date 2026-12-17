@@ -34,6 +34,8 @@ require_once($CFG->dirroot . '/question/type/jigsaw/tests/helper.php');
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\qtype_jigsaw_question::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_jigsaw_renderer::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_jigsaw\shapes::class)]
 final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
     /** @var \qtype_jigsaw_question the question being attempted. */
     protected $question;
@@ -149,5 +151,59 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(9));
         $this->check_current_state(question_state::$gradedright);
         $this->check_current_mark(1);
+    }
+
+    public function test_attempt_shows_pieces_and_fields(): void {
+        $this->start('deferredfeedback');
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+
+        $this->assertSame(9, substr_count($html, 'class="jigsaw-piece"'));
+        $this->assertStringContainsString('Piece 9', $html);
+        // A hidden field for each piece, holding where it starts.
+        $response = $this->response_with_pieces_in_place(0);
+        foreach ($response as $field => $value) {
+            $this->assertMatchesRegularExpression(
+                '~<input type="hidden" name="[^"]*_' . $field . '" value="' . preg_quote($value, '~') . '"~',
+                $html
+            );
+        }
+        // The test question has no picture.
+        $this->assertStringContainsString(get_string('nopicture', 'qtype_jigsaw'), $html);
+    }
+
+    public function test_attempt_shows_moved_pieces_where_they_were_left(): void {
+        $this->start('deferredfeedback');
+        $this->process_submission(['p4' => '0.5,0.5,0'] + $this->response_with_pieces_in_place(0));
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+
+        // Piece 4 belongs at 200, 200 on a 600 x 600 board, so it is 100, 100 from home.
+        $this->assertMatchesRegularExpression('~data-piece="4" transform="translate\(100 100\)"~', $html);
+    }
+
+    public function test_review_marks_each_piece(): void {
+        $this->start('deferredfeedback');
+        $this->process_submission($this->response_with_pieces_in_place(3));
+        $this->finish();
+        $this->displayoptions->readonly = true;
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+
+        $this->assertSame(3, substr_count($html, 'jigsaw-piece-correct'));
+        $this->assertSame(6, substr_count($html, 'jigsaw-piece-incorrect'));
+        $this->assertStringContainsString(get_string('piececorrect', 'qtype_jigsaw', 1), $html);
+        $this->assertStringContainsString(get_string('pieceincorrect', 'qtype_jigsaw', 9), $html);
+        $this->assertStringContainsString('3 of 9 pieces placed correctly', $html);
+        $this->assertStringNotContainsString('type="hidden" name="' . $this->quba->get_field_prefix($this->slot) . 'p0', $html);
+        $this->assertStringContainsString('Parts, but only parts, of your response are correct.', $html);
+        $this->assertStringContainsString(get_string('numpartscorrect', 'qtype_jigsaw', 3), $html);
+    }
+
+    public function test_interactive_check_shows_how_many_are_left(): void {
+        $this->start('interactive');
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(5));
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString(
+            get_string('pleasecomplete', 'qtype_jigsaw', (object) ['wrong' => 4, 'total' => 9]),
+            $html
+        );
     }
 }

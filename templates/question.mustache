@@ -1,0 +1,125 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_jigsaw/question
+
+    The jigsaw: the board, the trays either side and the pieces, as one SVG
+    in the coordinates of the picture. Each piece is the picture clipped by
+    the piece outline, moved from its own cell by translate and turned about
+    the cell centre by rotate. Each piece has a hidden field holding its
+    position, "x,y,r", unless the question is read only.
+
+    Context variables required for this template:
+    * id - prefix for ids, unique on the page.
+    * questiontext - the formatted question text.
+    * readonly - whether the pieces can be moved.
+    * viewbox - the SVG viewBox.
+    * aspectratio - width / height of the viewBox, for CSS.
+    * width, height - the size of the board.
+    * imageurl - the picture, or empty if it is missing.
+    * imagealt - description of the finished picture.
+    * guidefaint, guidegrid - which guide to draw on the board.
+    * markradius, markscale - size of the correct / incorrect marks.
+    * pieces - list of pieces: n, label, path, clipid, translate, rotate,
+      centrex, centrey, fieldname, value, and in review correct, incorrect, marklabel.
+    * summary - how many pieces are in place, in review.
+    * nopicture - whether the picture is missing.
+
+    Example context (json):
+    {
+        "id": "question-1-1-jigsaw",
+        "questiontext": "Put the picture back together.",
+        "readonly": false,
+        "viewbox": "-330 -81 1260 762",
+        "aspectratio": "1260 / 762",
+        "width": "600",
+        "height": "600",
+        "imageurl": "https://example.com/picture.jpg",
+        "imagealt": "A test picture",
+        "guidefaint": true,
+        "guidegrid": false,
+        "markradius": "30",
+        "markscale": "18",
+        "pieces": [
+            {"n": 0, "label": "Piece 1", "path": "M0,0L300,0L300,300L0,300L0,0Z", "clipid": "question-1-1-jigsaw-clip-0",
+             "translate": "-320 20", "rotate": "0", "centrex": "150", "centrey": "150",
+             "fieldname": "q1:1_p0", "value": "-0.5333,0.0333,0"}
+        ],
+        "summary": "",
+        "nopicture": false
+    }
+}}
+<div class="qtext">{{{questiontext}}}</div>
+<div class="jigsaw{{#readonly}} jigsaw-readonly{{/readonly}}" id="{{id}}" style="aspect-ratio: {{aspectratio}};">
+    <svg class="jigsaw-svg" viewBox="{{viewbox}}" xmlns="http://www.w3.org/2000/svg" role="group"
+            aria-labelledby="{{id}}-title" aria-describedby="{{id}}-desc">
+        <title id="{{id}}-title">{{#str}} boardlabel, qtype_jigsaw {{/str}}</title>
+        <desc id="{{id}}-desc">{{imagealt}}</desc>
+        <defs>
+            {{#pieces}}
+            <clipPath id="{{clipid}}"><path d="{{path}}"/></clipPath>
+            {{/pieces}}
+        </defs>
+        <rect class="jigsaw-board" vector-effect="non-scaling-stroke" x="0" y="0" width="{{width}}" height="{{height}}"/>
+        {{#guidefaint}}{{#imageurl}}
+        <image class="jigsaw-guide-image" href="{{imageurl}}" x="0" y="0" width="{{width}}" height="{{height}}"
+                preserveAspectRatio="none"/>
+        {{/imageurl}}{{/guidefaint}}
+        {{#guidegrid}}
+        <g class="jigsaw-guide-grid">
+            {{#pieces}}<path d="{{path}}" vector-effect="non-scaling-stroke"/>{{/pieces}}
+        </g>
+        {{/guidegrid}}
+        {{#pieces}}
+        <g class="jigsaw-piece{{#correct}} jigsaw-piece-correct{{/correct}}{{#incorrect}} jigsaw-piece-incorrect{{/incorrect}}"
+                data-piece="{{n}}" transform="translate({{translate}})">
+            <title>{{label}}</title>
+            <g transform="rotate({{rotate}} {{centrex}} {{centrey}})">
+                {{#imageurl}}
+                <image href="{{imageurl}}" x="0" y="0" width="{{width}}" height="{{height}}"
+                        preserveAspectRatio="none" clip-path="url(#{{clipid}})"/>
+                {{/imageurl}}
+                {{^imageurl}}
+                <path class="jigsaw-piece-fill" d="{{path}}"/>
+                {{/imageurl}}
+                <path class="jigsaw-piece-outline" d="{{path}}" vector-effect="non-scaling-stroke"/>
+            </g>
+            {{#marklabel}}
+            <g class="jigsaw-mark" transform="translate({{centrex}} {{centrey}})">
+                <title>{{marklabel}}</title>
+                <circle r="{{markradius}}" vector-effect="non-scaling-stroke"/>
+                <g transform="scale({{markscale}})">
+                    {{#correct}}<path d="M-0.6,0L-0.2,0.45L0.6,-0.45" vector-effect="non-scaling-stroke"/>{{/correct}}
+                    {{#incorrect}}<path d="M-0.45,-0.45L0.45,0.45M0.45,-0.45L-0.45,0.45" vector-effect="non-scaling-stroke"/>{{/incorrect}}
+                </g>
+            </g>
+            {{/marklabel}}
+        </g>
+        {{/pieces}}
+    </svg>
+    {{^readonly}}
+    {{#pieces}}
+    <input type="hidden" name="{{fieldname}}" value="{{value}}" data-piece="{{n}}">
+    {{/pieces}}
+    {{/readonly}}
+</div>
+{{#summary}}
+<p class="jigsaw-summary">{{summary}}</p>
+{{/summary}}
+{{#nopicture}}
+<div class="alert alert-warning">{{#str}} nopicture, qtype_jigsaw {{/str}}</div>
+{{/nopicture}}

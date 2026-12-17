@@ -39,6 +39,25 @@
     stroke-width: 3;
 }
 
+/* Keyboard focus: SVG groups draw no useful outline, so the piece edge shows it. */
+.que.jigsaw .jigsaw-piece:focus {
+    outline: none;
+}
+
+.que.jigsaw .jigsaw-piece:focus-visible .jigsaw-piece-outline {
+    stroke: var(--bs-primary, #0f6cbf);
+    stroke-width: 4;
+}
+
+/* A piece picked up from the keyboard. */
+.que.jigsaw .jigsaw-piece-carried {
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+}
+
+.que.jigsaw .jigsaw-piece-carried .jigsaw-piece-outline {
+    stroke-dasharray: 6 4;
+}
+
 /* The rotate handle on the selected piece: a grip on a stem from its middle. */
 .que.jigsaw .jigsaw-rotate-handle {
     cursor: grab;
@@ -78,7 +97,7 @@
     margin-top: 0.5rem;
 }
 
-.que.jigsaw .jigsaw-turn-help {
+.que.jigsaw .jigsaw-help {
     color: var(--bs-secondary-color, #6c757d);
     font-size: 0.875rem;
 }

@@ -26,12 +26,22 @@
  * near its own cell, the right way up, snaps into place. Every drop writes
  * the piece's position, "x,y,r" as fractions of the board, to its hidden field.
  *
+ * Pieces can also be used from the keyboard: Tab to the puzzle, choose a
+ * piece with the arrow keys, pick it up with Enter or Space, move it a cell
+ * at a time with the arrow keys (a little at a time with Shift), turn it
+ * with R and drop it with Enter or Space, or put it back with Escape.
+ * A selected piece can also be put in a cell by clicking the cell. What
+ * happens is announced to screen readers, and Reset puts every piece back
+ * where it started.
+ *
  * Several jigsaws can be on one page; each keeps its own state.
  *
  * @module     qtype_jigsaw/jigsaw
  * @copyright  2026 Marcus Green
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+import {getString} from 'core/str';
 
 /** How far, in degrees, a piece may be turned from upright and still snap. */
 const ROTATION_TOLERANCE = 15;
@@ -42,18 +52,27 @@ const DRAG_THRESHOLD = 4;
 /** Most milliseconds between two taps on a piece for them to turn it. */
 const DOUBLE_TAP_TIME = 400;
 
+/** How far a piece moves for an arrow key with Shift, as a fraction of a piece. */
+const FINE_STEP = 0.1;
+
 /** Radius of the rotate handle, in screen pixels: a 44 pixel touch target. */
 const HANDLE_RADIUS = 22;
 
 const SVGNS = 'http://www.w3.org/2000/svg';
 
+/** Arrow keys and the way each one moves: [x, y]. */
+const ARROWS = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+
 const SELECTORS = {
+    ANNOUNCE: '[data-region="announce"]',
     HANDLE: '.jigsaw-rotate-handle',
     PIECE: '.jigsaw-piece',
+    RESET: '[data-action="reset"]',
     TURN: '[data-action="turn"]',
 };
 
 const CLASSES = {
+    CARRIED: 'jigsaw-piece-carried',
     DRAGGING: 'jigsaw-piece-dragging',
     HANDLE: 'jigsaw-rotate-handle',
     HANDLE_HIDDEN: 'jigsaw-rotate-handle-hidden',
@@ -110,6 +129,10 @@ class Jigsaw {
         this.selected = null;
         this.drag = null;
         this.lastTap = null;
+        // The piece picked up from the keyboard, and where it was.
+        this.carry = null;
+        this.liveRegion = root.querySelector(SELECTORS.ANNOUNCE);
+        this.scatter = (data.scatter || '').split(';').map((value) => value.split(',').map(parseFloat));
 
         this.handle = this.allowRotation ? this.makeHandle(data.rotatehandlelabel) : null;
 
@@ -127,6 +150,20 @@ class Jigsaw {
         this.svg.addEventListener('pointermove', (e) => this.handlePointerMove(e));
         this.svg.addEventListener('pointerup', (e) => this.handlePointerUp(e));
         this.svg.addEventListener('pointercancel', (e) => this.handlePointerUp(e));
+        this.svg.addEventListener('keydown', (e) => this.handleKeyDown(e));
+        this.svg.addEventListener('focusin', (e) => {
+            const piece = this.getPiece(e.target);
+            if (piece) {
+                this.makeTabStop(piece);
+                this.select(piece);
+            }
+        });
+        this.svg.addEventListener('focusout', (e) => {
+            // Leaving the piece while carrying it drops it where it is.
+            if (this.carry && e.target === this.carry.piece.element && !this.carry.raising) {
+                this.putDown();
+            }
+        });
         // The handle is drawn at a fixed size on screen, so redraw it when the puzzle is resized.
         if (this.handle && window.ResizeObserver) {
             new ResizeObserver(() => this.drawHandle()).observe(this.svg);
@@ -137,6 +174,12 @@ class Jigsaw {
                 if (this.selected) {
                     this.turn(this.selected, parseInt(button.dataset.direction));
                 }
+            });
+        });
+        root.querySelectorAll(SELECTORS.RESET).forEach((button) => {
+            button.addEventListener('click', (e) => {
+                e.preventDefault();
+                this.reset();
             });
         });
     }
@@ -310,13 +353,22 @@ class Jigsaw {
         }
         const piece = this.getPiece(e.target);
         if (!piece) {
-            this.select(null);
+            const [x, y] = this.toBoard(e);
+            if (this.selected && x >= 0 && x < 1 && y >= 0 && y < 1) {
+                // Clicking a cell of the board puts the selected piece there.
+                e.preventDefault();
+                this.placeInCell(this.selected, Math.floor(y * this.numRows), Math.floor(x * this.numCols));
+            } else {
+                this.select(null);
+            }
             return;
         }
         e.preventDefault();
+        if (this.carry) {
+            this.putDown();
+        }
         this.select(piece);
-        // Last in the SVG is drawn on top.
-        piece.element.parentNode.appendChild(piece.element);
+        this.raise(piece);
         const [x, y] = this.toBoard(e);
         this.drag = {
             type: 'move',
@@ -420,13 +472,313 @@ class Jigsaw {
      * @param {Object} piece
      */
     drop(piece) {
-        if (this.isNearHome(piece)) {
+        const snapped = this.isNearHome(piece);
+        if (snapped) {
             [piece.x, piece.y] = this.home(piece);
             piece.r = 0;
             this.draw(piece);
+            this.announceInPlace(piece);
         }
         this.updateSnapped(piece);
         this.save(piece);
+        return snapped;
+    }
+
+    /**
+     * Put a piece in a cell of the board, from a click or tap on the cell.
+     *
+     * @param {Object} piece
+     * @param {number} row counting from 0.
+     * @param {number} col counting from 0.
+     */
+    placeInCell(piece, row, col) {
+        this.raise(piece);
+        this.moveTo(piece, col / this.numCols, row / this.numRows);
+        if (!this.drop(piece)) {
+            this.announce('announcedropped', {piece: piece.n + 1, place: this.describePlace(piece)});
+        }
+    }
+
+    /**
+     * Bring a piece to the front: last in the SVG is drawn on top. Moving a
+     * focused element loses the focus, so give it back.
+     *
+     * @param {Object} piece
+     */
+    raise(piece) {
+        const focused = document.activeElement === piece.element;
+        if (this.carry) {
+            this.carry.raising = true;
+        }
+        piece.element.parentNode.appendChild(piece.element);
+        if (focused) {
+            piece.element.focus({preventScroll: true});
+        }
+        if (this.carry) {
+            this.carry.raising = false;
+        }
+        this.drawHandle();
+    }
+
+    /**
+     * Keyboard use of the focused piece.
+     *
+     * @param {KeyboardEvent} e
+     */
+    handleKeyDown(e) {
+        const piece = this.getPiece(e.target);
+        if (!piece || e.ctrlKey || e.altKey || e.metaKey) {
+            return;
+        }
+        const handled = this.carry && this.carry.piece === piece
+            ? this.handleCarryKey(piece, e)
+            : this.handleChooseKey(piece, e);
+        if (handled) {
+            e.preventDefault();
+        }
+    }
+
+    /**
+     * A key pressed while a piece is picked up: move, turn, drop or put back.
+     *
+     * @param {Object} piece
+     * @param {KeyboardEvent} e
+     * @returns {boolean} whether the key was used.
+     */
+    handleCarryKey(piece, e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            this.putDown();
+        } else if (e.key === 'Escape') {
+            this.cancelCarry();
+        } else if (ARROWS[e.key]) {
+            this.moveByKey(piece, ...ARROWS[e.key], e.shiftKey);
+        } else {
+            return this.handleTurnKey(piece, e);
+        }
+        return true;
+    }
+
+    /**
+     * A key pressed on a piece that is not picked up: choose another, pick it up or turn it.
+     *
+     * @param {Object} piece
+     * @param {KeyboardEvent} e
+     * @returns {boolean} whether the key was used.
+     */
+    handleChooseKey(piece, e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+            this.pickUp(piece);
+        } else if (ARROWS[e.key]) {
+            const [dx, dy] = ARROWS[e.key];
+            this.focusPiece(piece.n + dx + dy);
+        } else if (e.key === 'Home' || e.key === 'End') {
+            this.focusPiece(e.key === 'Home' ? 0 : this.pieces.size - 1);
+        } else {
+            return this.handleTurnKey(piece, e);
+        }
+        return true;
+    }
+
+    /**
+     * R turns a piece clockwise, Shift and R the other way.
+     *
+     * @param {Object} piece
+     * @param {KeyboardEvent} e
+     * @returns {boolean} whether the key was used.
+     */
+    handleTurnKey(piece, e) {
+        if ((e.key === 'r' || e.key === 'R') && this.allowRotation) {
+            this.turn(piece, e.shiftKey ? -1 : 1);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Pick up a piece from the keyboard.
+     *
+     * @param {Object} piece
+     */
+    pickUp(piece) {
+        if (this.carry) {
+            this.putDown();
+        }
+        this.carry = {piece, x: piece.x, y: piece.y, r: piece.r, raising: false};
+        this.raise(piece);
+        piece.element.classList.add(CLASSES.CARRIED);
+        piece.element.setAttribute('aria-pressed', 'true');
+        this.announce('announcepickedup', {piece: piece.n + 1, place: this.describePlace(piece)});
+    }
+
+    /**
+     * Drop the piece picked up from the keyboard where it is.
+     */
+    putDown() {
+        const piece = this.carry.piece;
+        this.endCarry();
+        if (!this.drop(piece)) {
+            this.announce('announcedropped', {piece: piece.n + 1, place: this.describePlace(piece)});
+        }
+    }
+
+    /**
+     * Put the piece picked up from the keyboard back where it was.
+     */
+    cancelCarry() {
+        const {piece, x, y, r} = this.carry;
+        this.endCarry();
+        [piece.x, piece.y, piece.r] = [x, y, r];
+        this.draw(piece);
+        this.updateSnapped(piece);
+        this.announce('announcecancelled', {piece: piece.n + 1, place: this.describePlace(piece)});
+    }
+
+    /**
+     * Stop carrying a piece.
+     */
+    endCarry() {
+        const piece = this.carry.piece;
+        this.carry = null;
+        piece.element.classList.remove(CLASSES.CARRIED);
+        piece.element.setAttribute('aria-pressed', 'false');
+    }
+
+    /**
+     * Move a carried piece with an arrow key: to the next cell, lined up with
+     * the cells, or with Shift a little way.
+     *
+     * @param {Object} piece
+     * @param {number} dx -1, 0 or 1.
+     * @param {number} dy -1, 0 or 1.
+     * @param {boolean} fine
+     */
+    moveByKey(piece, dx, dy, fine) {
+        let x = piece.x;
+        let y = piece.y;
+        if (fine) {
+            x += dx * FINE_STEP * this.pieceWidth;
+            y += dy * FINE_STEP * this.pieceHeight;
+        } else {
+            x = (Math.round(x * this.numCols) + dx) / this.numCols;
+            y = (Math.round(y * this.numRows) + dy) / this.numRows;
+        }
+        this.moveTo(piece, x, y);
+        piece.element.classList.remove(CLASSES.SNAPPED);
+        this.announcePlace(piece);
+    }
+
+    /**
+     * Move the focus to a piece, by number.
+     *
+     * @param {number} n wraps round at either end.
+     */
+    focusPiece(n) {
+        const count = this.pieces.size;
+        const piece = this.pieces.get(((n % count) + count) % count);
+        this.makeTabStop(piece);
+        piece.element.focus({preventScroll: true});
+    }
+
+    /**
+     * Make a piece the one Tab goes to, so the puzzle is one stop in the tab order.
+     *
+     * @param {Object} piece
+     */
+    makeTabStop(piece) {
+        this.pieces.forEach((other) => other.element.setAttribute('tabindex', other === piece ? '0' : '-1'));
+    }
+
+    /**
+     * Put every piece back where it started.
+     */
+    reset() {
+        if (this.carry) {
+            this.endCarry();
+        }
+        this.pieces.forEach((piece) => {
+            const start = this.scatter[piece.n];
+            if (start && start.length === 3 && start.every(Number.isFinite)) {
+                [piece.x, piece.y, piece.r] = start;
+                this.draw(piece);
+                this.updateSnapped(piece);
+                this.save(piece);
+            }
+        });
+        this.drawHandle();
+        this.announce('announcereset');
+    }
+
+    /**
+     * Where a piece is, for announcements: the cell its middle is over, or off the board.
+     *
+     * @param {Object} piece
+     * @returns {Object} the key and parameters of a string.
+     */
+    describePlace(piece) {
+        const middleX = piece.x + this.pieceWidth / 2;
+        const middleY = piece.y + this.pieceHeight / 2;
+        if (middleX < 0 || middleX >= 1 || middleY < 0 || middleY >= 1) {
+            return {key: 'placeoffboard'};
+        }
+        const row = Math.floor(middleY * this.numRows) + 1;
+        const col = Math.floor(middleX * this.numCols) + 1;
+        return {key: 'placecell', a: {row, col}};
+    }
+
+    /**
+     * Announce where a carried piece is.
+     *
+     * @param {Object} piece
+     */
+    announcePlace(piece) {
+        const place = this.describePlace(piece);
+        getString(place.key, 'qtype_jigsaw', place.a).then((text) => this.speak(text)).catch(() => null);
+    }
+
+    /**
+     * Announce that a piece has snapped into place, and how many are in place.
+     *
+     * @param {Object} piece
+     */
+    announceInPlace(piece) {
+        const placed = [...this.pieces.values()].filter((other) => other === piece || this.isInPlace(other)).length;
+        const [homeX, homeY] = this.home(piece);
+        this.announce('announceinplace', {
+            piece: piece.n + 1,
+            row: Math.round(homeY * this.numRows) + 1,
+            col: Math.round(homeX * this.numCols) + 1,
+            placed,
+            total: this.pieces.size,
+        });
+    }
+
+    /**
+     * Announce a message, filling in a place if it has one.
+     *
+     * @param {string} key the string.
+     * @param {Object} a its parameters; a "place" from describePlace() is put in as text.
+     */
+    announce(key, a = {}) {
+        const place = a.place ? getString(a.place.key, 'qtype_jigsaw', a.place.a) : Promise.resolve('');
+        place.then((placetext) => getString(key, 'qtype_jigsaw', {...a, place: placetext}))
+            .then((text) => this.speak(text))
+            .catch(() => null);
+    }
+
+    /**
+     * Say something through the live region.
+     *
+     * @param {string} text
+     */
+    speak(text) {
+        if (!this.liveRegion) {
+            return;
+        }
+        // Clear first, so the same message twice is still read out.
+        this.liveRegion.textContent = '';
+        setTimeout(() => {
+            this.liveRegion.textContent = text;
+        }, 50);
     }
 
     /**
@@ -441,7 +793,13 @@ class Jigsaw {
         }
         piece.r = ((piece.r + direction * this.rotationStep) % 360 + 360) % 360;
         this.draw(piece);
-        this.drop(piece);
+        if (this.carry && this.carry.piece === piece) {
+            // Carried pieces settle when they are put down.
+            piece.element.classList.remove(CLASSES.SNAPPED);
+            this.announce('announceturned', {degrees: piece.r});
+        } else if (!this.drop(piece)) {
+            this.announce('announceturned', {degrees: piece.r});
+        }
     }
 
     /**
@@ -466,10 +824,19 @@ class Jigsaw {
      * @param {Object} piece
      */
     updateSnapped(piece) {
+        piece.element.classList.toggle(CLASSES.SNAPPED, this.isInPlace(piece));
+    }
+
+    /**
+     * Whether a piece is exactly in its own cell, the right way up.
+     *
+     * @param {Object} piece
+     * @returns {boolean}
+     */
+    isInPlace(piece) {
         const [homeX, homeY] = this.home(piece);
-        const inPlace = Math.abs(piece.x - homeX) < 0.0001 && Math.abs(piece.y - homeY) < 0.0001 &&
+        return Math.abs(piece.x - homeX) < 0.0001 && Math.abs(piece.y - homeY) < 0.0001 &&
             (!this.allowRotation || piece.r === 0);
-        piece.element.classList.toggle(CLASSES.SNAPPED, inPlace);
     }
 
     /**

@@ -77,6 +77,7 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
                 'centrex' => self::format_number(($correctx + 0.5 / $question->numcols) * $width),
                 'centrey' => self::format_number(($correcty + 0.5 / $question->numrows) * $height),
                 'fieldname' => $qa->get_qt_field_name($question->field($n)),
+                'tabindex' => $n === 0 ? 0 : -1,
                 'value' => $question->format_piece($position),
             ];
             if ($showcorrectness) {
@@ -111,6 +112,7 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
             'rotationstep' => get_config('qtype_jigsaw', 'freerotation') ? self::FREE_ROTATION_STEP : 90,
             'minx' => -$traysize,
             'maxx' => 1 + $traysize,
+            'scatter' => implode(';', array_map([$question, 'format_piece'], $question->scatter)),
             'questiontext' => $question->format_questiontext($qa),
             'readonly' => $options->readonly,
             'viewbox' => implode(' ', array_map([self::class, 'format_number'], $viewbox)),

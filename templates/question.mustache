@@ -30,6 +30,8 @@
     * canmove, canturn - whether the pieces can be moved, and turned.
     * numrows, numcols, snaptolerance, allowrotation, rotationstep - the puzzle, for the JavaScript.
     * minx, maxx - how far left and right the trays reach, as fractions of the board width.
+    * scatter - where each piece started, "x,y,r;x,y,r;...", for Reset.
+    * pieces.tabindex - 0 for the piece Tab goes to, -1 for the rest.
     * viewbox - the SVG viewBox.
     * aspectratio - width / height of the viewBox, for CSS.
     * width, height - the size of the board.
@@ -56,6 +58,7 @@
         "rotationstep": 90,
         "minx": -0.55,
         "maxx": 1.55,
+        "scatter": "-0.5333,0.0333,0",
         "viewbox": "-330 -81 1260 762",
         "aspectratio": "1260 / 762",
         "width": "600",
@@ -68,7 +71,7 @@
         "markscale": "18",
         "pieces": [
             {"n": 0, "label": "Piece 1", "path": "M0,0L300,0L300,300L0,300L0,0Z", "clipid": "question-1-1-jigsaw-clip-0",
-             "translate": "-320 20", "rotate": "0", "centrex": "150", "centrey": "150",
+             "translate": "-320 20", "rotate": "0", "tabindex": 0, "centrex": "150", "centrey": "150",
              "fieldname": "q1:1_p0", "value": "-0.5333,0.0333,0"}
         ],
         "summary": "",
@@ -79,9 +82,10 @@
 <div class="jigsaw-question{{#readonly}} jigsaw-readonly{{/readonly}}" id="{{id}}"
         data-numrows="{{numrows}}" data-numcols="{{numcols}}" data-width="{{width}}" data-height="{{height}}"
         data-snaptolerance="{{snaptolerance}}" data-allowrotation="{{allowrotation}}" data-rotationstep="{{rotationstep}}"
-        data-minx="{{minx}}" data-maxx="{{maxx}}" data-rotatehandlelabel="{{#str}} rotatehandle, qtype_jigsaw {{/str}}">
+        data-minx="{{minx}}" data-maxx="{{maxx}}" data-rotatehandlelabel="{{#str}} rotatehandle, qtype_jigsaw {{/str}}"
+        data-scatter="{{scatter}}">
 <div class="jigsaw-stage" style="aspect-ratio: {{aspectratio}};">
-    <svg class="jigsaw-svg" viewBox="{{viewbox}}" xmlns="http://www.w3.org/2000/svg" role="group"
+    <svg class="jigsaw-svg" viewBox="{{viewbox}}" xmlns="http://www.w3.org/2000/svg" role="group" tabindex="-1"
             aria-labelledby="{{id}}-title" aria-describedby="{{id}}-desc">
         <title id="{{id}}-title">{{#str}} boardlabel, qtype_jigsaw {{/str}}</title>
         <desc id="{{id}}-desc">{{imagealt}}</desc>
@@ -102,7 +106,8 @@
         {{/guidegrid}}
         {{#pieces}}
         <g class="jigsaw-piece{{#correct}} jigsaw-piece-correct{{/correct}}{{#incorrect}} jigsaw-piece-incorrect{{/incorrect}}"
-                data-piece="{{n}}" transform="translate({{translate}})">
+                data-piece="{{n}}" transform="translate({{translate}})"{{#canmove}} tabindex="{{tabindex}}" role="button"
+                aria-label="{{label}}" aria-pressed="false" aria-describedby="{{id}}-keyhelp"{{/canmove}}>
             <title>{{label}}</title>
             <g transform="rotate({{rotate}} {{centrex}} {{centrey}})">
                 {{#imageurl}}
@@ -133,17 +138,30 @@
     {{/pieces}}
     {{/readonly}}
 </div>
-{{#canturn}}
+{{#canmove}}
+<p id="{{id}}-keyhelp" class="visually-hidden">
+    {{#canturn}}{{#str}} keyboardhelprotate, qtype_jigsaw {{/str}}{{/canturn}}
+    {{^canturn}}{{#str}} keyboardhelp, qtype_jigsaw {{/str}}{{/canturn}}
+</p>
+<div class="visually-hidden" aria-live="polite" data-region="announce"></div>
 <div class="jigsaw-controls">
+    {{#canturn}}
     <button type="button" class="btn btn-secondary" data-action="turn" data-direction="-1" disabled>
         {{#pix}} e/undo, core {{/pix}}{{#str}} turnleft, qtype_jigsaw {{/str}}
     </button>
     <button type="button" class="btn btn-secondary" data-action="turn" data-direction="1" disabled>
         {{#pix}} i/reload, core {{/pix}}{{#str}} turnright, qtype_jigsaw {{/str}}
     </button>
-    <span class="jigsaw-turn-help">{{#str}} turnhelp, qtype_jigsaw {{/str}}</span>
+    {{/canturn}}
+    <button type="button" class="btn btn-secondary" data-action="reset">
+        {{#pix}} a/refresh, core {{/pix}}{{#str}} reset, qtype_jigsaw {{/str}}
+    </button>
+    <span class="jigsaw-help">
+        {{#str}} placehelp, qtype_jigsaw {{/str}}
+        {{#canturn}}{{#str}} turnhelp, qtype_jigsaw {{/str}}{{/canturn}}
+    </span>
 </div>
-{{/canturn}}
+{{/canmove}}
 </div>
 {{#summary}}
 <p class="jigsaw-summary">{{summary}}</p>

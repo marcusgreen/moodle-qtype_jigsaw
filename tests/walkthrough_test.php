@@ -233,4 +233,32 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->assertStringNotContainsString(get_string('turnleft', 'qtype_jigsaw'), $html);
         $this->assertStringContainsString('jigsaw-readonly', $html);
     }
+
+    public function test_attempt_is_usable_from_the_keyboard(): void {
+        $this->start('deferredfeedback');
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+
+        // One tab stop for the puzzle: the first piece. Each piece is a labelled button.
+        $this->assertSame(1, substr_count($html, 'tabindex="0" role="button"'));
+        $this->assertSame(8, substr_count($html, 'tabindex="-1" role="button"'));
+        $this->assertStringContainsString('aria-label="Piece 1" aria-pressed="false"', $html);
+        $this->assertStringContainsString(get_string('keyboardhelp', 'qtype_jigsaw'), $html);
+        $this->assertStringContainsString('aria-live="polite" data-region="announce"', $html);
+        $this->assertStringContainsString('data-action="reset"', $html);
+        // Reset needs to know where the pieces started.
+        $scatter = implode(';', array_map([$this->question, 'format_piece'], $this->question->scatter));
+        $this->assertStringContainsString('data-scatter="' . $scatter . '"', $html);
+    }
+
+    public function test_review_pieces_are_not_buttons(): void {
+        $this->start('deferredfeedback');
+        $this->process_submission($this->response_with_pieces_in_place(2));
+        $this->finish();
+        $this->displayoptions->readonly = true;
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+
+        $this->assertStringNotContainsString('role="button"', $html);
+        $this->assertStringNotContainsString('data-action="reset"', $html);
+        $this->assertStringNotContainsString('data-region="announce"', $html);
+    }
 }

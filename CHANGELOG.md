@@ -2,4 +2,12 @@
 
 ## 0.1 (in development)
 
-- Plugin skeleton.
+- Question form with the picture (from `local_imageeditor`, saved at up to 1200 pixels), its description, rows and columns, piece style, rotation, snap distance, guide, grading, combined feedback and hints. Site defaults and a limit on the number of pieces.
+- Live preview of the cut in the form, from the same code as the question, with a button for new tab shapes.
+- Puzzle drawn by the server as SVG, with jigsaw pieces or square tiles cut from a seed saved with the question.
+- Drag, snap and turn pieces with a mouse, finger or pen; a rotate handle; double-click or double-tap to turn; choose a piece and click a square to place it; Reset.
+- Keyboard use with announcements for screen readers. Piece numbers do not give away where pieces go.
+- Brief animation of snapping and turning, left out when the user prefers reduced motion.
+- Grading checked on the server: partial credit or all or nothing, with countback across tries. Optionally, Check marks unfinished puzzles so tries, hints and penalties are used.
+- Review with a tick or cross on each piece, and the finished picture as the correct answer.
+- Moodle XML import and export, backup and restore, and example questions.

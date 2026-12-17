@@ -251,6 +251,26 @@ class qtype_jigsaw extends question_type {
     }
 
     /**
+     * For response analysis, each piece is a part that is either in place or not.
+     *
+     * @param stdClass $questiondata
+     * @return array piece number => [class => question_possible_response].
+     */
+    #[\Override]
+    public function get_possible_responses($questiondata) {
+        $responses = [];
+        $count = (int) $questiondata->options->numrows * (int) $questiondata->options->numcols;
+        for ($n = 0; $n < $count; $n++) {
+            $responses[$n] = [
+                1 => new question_possible_response(get_string('correct', 'question'), 1),
+                0 => new question_possible_response(get_string('incorrect', 'question'), 0),
+                null => question_possible_response::no_response(),
+            ];
+        }
+        return $responses;
+    }
+
+    /**
      * Import a jigsaw question from Moodle XML.
      *
      * Returns the same data as the edit form, with the picture in a draft

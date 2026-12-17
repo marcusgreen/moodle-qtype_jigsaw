@@ -25,12 +25,14 @@
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/question/type/questionbase.php');
+require_once($CFG->dirroot . '/question/type/jigsaw/questiontype.php');
 
 /**
  * Represents a jigsaw question.
  *
- * Piece n belongs at row intdiv(n, numcols), column n % numcols.
- * Grading is added in a later step; for now nothing is answered.
+ * Piece n belongs at row intdiv(n, numcols), column n % numcols. Each piece
+ * is one response field, "x,y,r": the top left of the piece as a fraction of
+ * the board width and height, and its rotation in degrees.
  *
  * @package    qtype_jigsaw
  * @copyright  2026 Marcus Green
@@ -53,6 +55,17 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     const GRADING_PARTIAL = 0;
     /** Grading: full marks only when every piece is correct. */
     const GRADING_ALL_OR_NOTHING = 1;
+
+    /** How far, in degrees, a piece may be turned from upright and still be correct. */
+    const ROTATION_TOLERANCE = 15;
+    /** Width of each tray beside the board, as a fraction of the board width. */
+    const TRAY_WIDTH = 0.5;
+    /** Gap between the board and each tray, as a fraction of the board width. */
+    const TRAY_GAP = 0.05;
+    /** Positions further than this from the board, in board sizes, are clamped. */
+    const POSITION_LIMIT = 3;
+    /** Allowance for rounding when comparing positions. */
+    const EPSILON = 0.0001;
 
     /** @var int number of rows of pieces. */
     public $numrows;
@@ -88,6 +101,9 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     /** @var bool whether to show the number of correct pieces in the feedback. */
     public $shownumcorrect;
 
+    /** @var array where each piece started, piece number => [x, y, r]. */
+    public $scatter = [];
+
     /**
      * The number of pieces.
      *
@@ -97,48 +113,384 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
         return (int) $this->numrows * (int) $this->numcols;
     }
 
+    /**
+     * The name of the response field for a piece.
+     *
+     * @param int $n the piece number.
+     * @return string
+     */
+    public function field(int $n): string {
+        return 'p' . $n;
+    }
+
+    /**
+     * Build the starting scatter, so the pieces start in the same place each
+     * time the attempt is shown, checked, reviewed or regraded.
+     *
+     * @param question_attempt_step $step the first step of the attempt.
+     * @param int $variant which variant of the question to use.
+     */
+    #[\Override]
+    public function start_attempt(question_attempt_step $step, $variant) {
+        parent::start_attempt($step, $variant);
+        $this->scatter = $this->make_scatter();
+        $step->set_qt_var('_scatter', implode(';', array_map([$this, 'format_piece'], $this->scatter)));
+    }
+
+    /**
+     * Restore the scatter saved when the attempt started.
+     *
+     * @param question_attempt_step $step the first step of the attempt.
+     */
+    #[\Override]
+    public function apply_attempt_state(question_attempt_step $step) {
+        parent::apply_attempt_state($step);
+        $this->scatter = [];
+        $saved = $step->get_qt_var('_scatter');
+        if ($saved) {
+            foreach (explode(';', $saved) as $n => $value) {
+                $piece = $this->parse_piece($value);
+                if ($piece !== null) {
+                    $this->scatter[$n] = $piece;
+                }
+            }
+        }
+    }
+
+    /**
+     * Random starting positions in the trays to the left and right of the board.
+     *
+     * Every piece starts off the board, so none starts in its correct cell.
+     * Pieces are shared out between the two trays at random.
+     *
+     * @return array piece number => [x, y, r].
+     */
+    public function make_scatter(): array {
+        $width = 1 / $this->numcols;
+        $height = 1 / $this->numrows;
+        $pieces = range(0, $this->get_num_pieces() - 1);
+        shuffle($pieces);
+
+        $scatter = [];
+        foreach ($pieces as $i => $n) {
+            // Left tray then right tray, each TRAY_WIDTH wide and TRAY_GAP from the board.
+            $offset = self::random_fraction() * (self::TRAY_WIDTH - $width);
+            $x = $i % 2 ? 1 + self::TRAY_GAP + $offset : -self::TRAY_GAP - self::TRAY_WIDTH + $offset;
+            $y = self::random_fraction() * (1 - $height);
+            $r = $this->allowrotation ? 90 * random_int(0, 3) : 0;
+            $scatter[$n] = [round($x, 4), round($y, 4), $r];
+        }
+        ksort($scatter);
+        return $scatter;
+    }
+
+    /**
+     * A random number from 0 to 1.
+     *
+     * @return float
+     */
+    protected static function random_fraction(): float {
+        return random_int(0, 10000) / 10000;
+    }
+
+    /**
+     * Read a piece position, as "x,y,r", from the response.
+     *
+     * Anything that is not three numbers is treated as not moved. Positions
+     * are clamped near the board and rotation is brought into 0 to 359.
+     *
+     * @param mixed $value
+     * @return array|null [x, y, r], or null if the value is not valid.
+     */
+    public function parse_piece($value): ?array {
+        $number = '-?\d{1,6}(?:\.\d{1,20})?';
+        if (!is_string($value) || !preg_match("~^({$number}),({$number}),({$number})$~", trim($value), $matches)) {
+            return null;
+        }
+        $limit = (float) self::POSITION_LIMIT;
+        $x = min($limit, max(-$limit, (float) $matches[1]));
+        $y = min($limit, max(-$limit, (float) $matches[2]));
+        $r = fmod((float) $matches[3], 360);
+        if ($r < 0) {
+            $r += 360;
+        }
+        return [$x, $y, $r];
+    }
+
+    /**
+     * Write a piece position as "x,y,r".
+     *
+     * @param array $piece [x, y, r].
+     * @return string
+     */
+    public function format_piece(array $piece): string {
+        [$x, $y, $r] = $piece;
+        return self::format_number($x) . ',' . self::format_number($y) . ',' . self::format_number($r);
+    }
+
+    /**
+     * A number to at most 4 decimal places, without trailing zeros.
+     *
+     * @param float $number
+     * @return string
+     */
+    protected static function format_number(float $number): string {
+        $formatted = rtrim(rtrim(sprintf('%.4F', $number), '0'), '.');
+        return $formatted === '-0' ? '0' : $formatted;
+    }
+
+    /**
+     * The piece positions in a response.
+     *
+     * @param array $response
+     * @return array piece number => [x, y, r], for valid positions only.
+     */
+    protected function get_pieces(array $response): array {
+        $pieces = [];
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            $piece = $this->parse_piece($response[$this->field($n)] ?? null);
+            if ($piece !== null) {
+                $pieces[$n] = $piece;
+            }
+        }
+        return $pieces;
+    }
+
+    /**
+     * Where a piece belongs: the top left of its cell, unrotated.
+     *
+     * @param int $n the piece number.
+     * @return array [x, y, r].
+     */
+    public function get_correct_position(int $n): array {
+        return [($n % $this->numcols) / $this->numcols, intdiv($n, $this->numcols) / $this->numrows, 0];
+    }
+
+    /**
+     * Whether a piece is in its own cell.
+     *
+     * The piece must be within the snap tolerance of its cell, measured in
+     * piece sizes, and, if rotation is allowed, turned no more than
+     * ROTATION_TOLERANCE degrees from upright. The client says nothing about
+     * snapping; this is checked from the position alone.
+     *
+     * @param int $n the piece number.
+     * @param array $response
+     * @return bool
+     */
+    public function is_piece_correct(int $n, array $response): bool {
+        $piece = $this->parse_piece($response[$this->field($n)] ?? null);
+        if ($piece === null) {
+            return false;
+        }
+        [$x, $y, $r] = $piece;
+        [$correctx, $correcty] = $this->get_correct_position($n);
+        $distance = hypot(($x - $correctx) * $this->numcols, ($y - $correcty) * $this->numrows);
+        if ($distance > (float) $this->snaptolerance + self::EPSILON) {
+            return false;
+        }
+        if ($this->allowrotation && min($r, 360 - $r) > self::ROTATION_TOLERANCE) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Whether a piece has been moved from where it started.
+     *
+     * @param int $n the piece number.
+     * @param array $response
+     * @return bool
+     */
+    protected function is_piece_moved(int $n, array $response): bool {
+        $piece = $this->parse_piece($response[$this->field($n)] ?? null);
+        if ($piece === null) {
+            return false;
+        }
+        if (!isset($this->scatter[$n])) {
+            return true;
+        }
+        foreach ($piece as $i => $value) {
+            if (abs($value - $this->scatter[$n][$i]) > self::EPSILON) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Count the pieces in their own cells.
+     *
+     * @param array $response
+     * @return array [correct pieces, number of pieces].
+     */
+    public function get_num_parts_right(array $response) {
+        $right = 0;
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            $right += (int) $this->is_piece_correct($n, $response);
+        }
+        return [$right, $this->get_num_pieces()];
+    }
+
     #[\Override]
     public function get_expected_data() {
-        return [];
+        $expected = [];
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            $expected[$this->field($n)] = PARAM_RAW_TRIMMED;
+        }
+        return $expected;
     }
 
     #[\Override]
     public function get_correct_response() {
-        return [];
+        $response = [];
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            $response[$this->field($n)] = $this->format_piece($this->get_correct_position($n));
+        }
+        return $response;
     }
 
     #[\Override]
     public function summarise_response(array $response) {
-        return null;
+        if (!$this->get_pieces($response)) {
+            return null;
+        }
+        [$right, $total] = $this->get_num_parts_right($response);
+        return get_string('summarise', 'qtype_jigsaw', (object) ['right' => $right, 'total' => $total]);
     }
 
+    #[\Override]
+    public function classify_response(array $response) {
+        $classified = [];
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            if (!$this->is_piece_moved($n, $response)) {
+                $classified[$n] = question_classified_response::no_response();
+            } else if ($this->is_piece_correct($n, $response)) {
+                $classified[$n] = new question_classified_response(1, get_string('correct', 'question'), 1);
+            } else {
+                $classified[$n] = new question_classified_response(0, get_string('incorrect', 'question'), 0);
+            }
+        }
+        return $classified;
+    }
+
+    /**
+     * A response is complete only when every piece is in its own cell.
+     *
+     * @param array $response
+     * @return bool
+     */
     #[\Override]
     public function is_complete_response(array $response) {
-        return false;
+        [$right, $total] = $this->get_num_parts_right($response);
+        return $right === $total;
     }
 
+    /**
+     * A response can be graded once any piece has moved, so an unfinished
+     * puzzle earns credit for the pieces in place when the attempt is submitted.
+     *
+     * @param array $response
+     * @return bool
+     */
     #[\Override]
     public function is_gradable_response(array $response) {
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            if ($this->is_piece_moved($n, $response)) {
+                return true;
+            }
+        }
         return false;
     }
 
     #[\Override]
     public function get_validation_error(array $response) {
-        return '';
+        [$right, $total] = $this->get_num_parts_right($response);
+        if ($right === $total) {
+            return '';
+        }
+        return get_string('pleasecomplete', 'qtype_jigsaw', (object) ['wrong' => $total - $right, 'total' => $total]);
     }
 
     #[\Override]
     public function is_same_response(array $prevresponse, array $newresponse) {
+        foreach (array_keys($this->get_expected_data()) as $field) {
+            if (!question_utils::arrays_same_at_key_missing_is_blank($prevresponse, $newresponse, $field)) {
+                return false;
+            }
+        }
         return true;
+    }
+
+    /**
+     * Send the pieces that are not in their own cells back to where they started.
+     *
+     * @param array $response
+     * @return array
+     */
+    #[\Override]
+    public function clear_wrong_from_response(array $response) {
+        for ($n = 0; $n < $this->get_num_pieces(); $n++) {
+            if (!$this->is_piece_correct($n, $response)) {
+                if (isset($this->scatter[$n])) {
+                    $response[$this->field($n)] = $this->format_piece($this->scatter[$n]);
+                } else {
+                    unset($response[$this->field($n)]);
+                }
+            }
+        }
+        return $response;
     }
 
     #[\Override]
     public function grade_response(array $response) {
-        return [0, question_state::graded_state_for_fraction(0)];
+        $fraction = $this->score_response($response);
+        return [$fraction, question_state::graded_state_for_fraction($fraction)];
+    }
+
+    /**
+     * The last try scored as in grade_response(), less the question penalty
+     * for each earlier try.
+     *
+     * @param array $responses the response for each try.
+     * @param int $totaltries the most tries allowed.
+     * @return float
+     */
+    #[\Override]
+    public function compute_final_grade($responses, $totaltries) {
+        if (!$responses) {
+            return 0.0;
+        }
+        $fraction = $this->score_response(end($responses)) - $this->penalty * (count($responses) - 1);
+        return max(0.0, $fraction);
+    }
+
+    /**
+     * Score one response: the share of pieces in place, or with all-or-nothing
+     * grading, 1 only when every piece is in place.
+     *
+     * @param array $response
+     * @return float
+     */
+    protected function score_response(array $response): float {
+        [$right, $total] = $this->get_num_parts_right($response);
+        if ($this->gradingmode == self::GRADING_ALL_OR_NOTHING) {
+            return $right === $total ? 1.0 : 0.0;
+        }
+        return $total ? $right / $total : 0.0;
     }
 
     #[\Override]
-    public function compute_final_grade($responses, $totaltries) {
-        return 0;
+    public function check_file_access($qa, $options, $component, $filearea, $args, $forcedownload) {
+        if ($component == 'qtype_jigsaw' && $filearea == qtype_jigsaw::FILEAREA_IMAGE) {
+            return (int) ($args[0] ?? 0) === (int) $this->id;
+        }
+        if ($component == 'question' && in_array($filearea, ['correctfeedback', 'partiallycorrectfeedback', 'incorrectfeedback'])) {
+            return $this->check_combined_feedback_file_access($qa, $options, $filearea, $args);
+        }
+        if ($component == 'question' && $filearea == 'hint') {
+            return $this->check_hint_file_access($qa, $options, $args);
+        }
+        return parent::check_file_access($qa, $options, $component, $filearea, $args, $forcedownload);
     }
 }

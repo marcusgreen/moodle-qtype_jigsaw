@@ -1,0 +1,153 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace qtype_jigsaw;
+
+use question_state;
+use test_question_maker;
+
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->dirroot . '/question/engine/lib.php');
+require_once($CFG->dirroot . '/question/engine/tests/helpers.php');
+require_once($CFG->dirroot . '/question/type/jigsaw/tests/helper.php');
+
+/**
+ * Walkthrough tests for the jigsaw question type in the main behaviours.
+ *
+ * @package    qtype_jigsaw
+ * @copyright  2026 Marcus Green
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+#[\PHPUnit\Framework\Attributes\CoversClass(\qtype_jigsaw_question::class)]
+final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
+    /** @var \qtype_jigsaw_question the question being attempted. */
+    protected $question;
+
+    /**
+     * Start an attempt at the 3 x 3 question.
+     *
+     * @param string $behaviour
+     * @param array $properties question properties to change.
+     */
+    protected function start(string $behaviour, array $properties = []): void {
+        $this->question = test_question_maker::make_question('jigsaw', 'threebythree');
+        foreach ($properties as $name => $value) {
+            $this->question->$name = $value;
+        }
+        $this->start_attempt_at_question($this->question, $behaviour, 1);
+    }
+
+    /**
+     * Every piece where it started, with the first $count pieces in place.
+     *
+     * @param int $count
+     * @return array
+     */
+    protected function response_with_pieces_in_place(int $count): array {
+        $response = [];
+        foreach ($this->question->scatter as $n => $piece) {
+            $response['p' . $n] = $this->question->format_piece($piece);
+        }
+        $correct = $this->question->get_correct_response();
+        for ($n = 0; $n < $count; $n++) {
+            $response['p' . $n] = $correct['p' . $n];
+        }
+        return $response;
+    }
+
+    public function test_deferred_feedback_unfinished_puzzle_gets_partial_credit(): void {
+        $this->start('deferredfeedback');
+        $this->check_current_state(question_state::$todo);
+
+        $this->process_submission($this->response_with_pieces_in_place(3));
+        // Not finished, so shown as an incomplete answer, but it is graded at the end.
+        $this->check_current_state(question_state::$invalid);
+
+        $this->finish();
+        $this->check_current_state(question_state::$gradedpartial);
+        $this->check_current_mark(1 / 3);
+        $this->assertSame(
+            '3 of 9 pieces placed correctly',
+            $this->quba->get_response_summary($this->slot)
+        );
+    }
+
+    public function test_deferred_feedback_finished_puzzle(): void {
+        $this->start('deferredfeedback');
+        $this->process_submission($this->response_with_pieces_in_place(9));
+        $this->check_current_state(question_state::$complete);
+
+        $this->finish();
+        $this->check_current_state(question_state::$gradedright);
+        $this->check_current_mark(1);
+    }
+
+    public function test_deferred_feedback_untouched_puzzle_is_not_answered(): void {
+        $this->start('deferredfeedback');
+        // The page posts every piece, so an untouched puzzle sends the scatter back.
+        $this->process_submission($this->response_with_pieces_in_place(0));
+        $this->check_current_state(question_state::$todo);
+
+        $this->finish();
+        $this->check_current_state(question_state::$gaveup);
+        $this->check_current_mark(null);
+    }
+
+    public function test_deferred_feedback_all_or_nothing(): void {
+        $this->start('deferredfeedback', ['gradingmode' => \qtype_jigsaw_question::GRADING_ALL_OR_NOTHING]);
+        $this->process_submission($this->response_with_pieces_in_place(8));
+        $this->finish();
+        $this->check_current_state(question_state::$gradedwrong);
+        $this->check_current_mark(0);
+    }
+
+    public function test_interactive_check_unfinished_puzzle_does_not_use_a_try(): void {
+        $this->start('interactive');
+        $this->question->hints = [];
+
+        // Check with the puzzle unfinished: the student is told how many pieces
+        // are still out of place, and keeps all their tries.
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(5));
+        $this->check_current_state(question_state::$invalid);
+        $this->check_current_mark(null);
+
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(9));
+        $this->check_current_state(question_state::$gradedright);
+        $this->check_current_mark(1);
+    }
+
+    public function test_interactive_unfinished_puzzle_graded_when_attempt_submitted(): void {
+        $this->start('interactive');
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(6));
+        $this->check_current_state(question_state::$invalid);
+
+        $this->finish();
+        $this->check_current_state(question_state::$gradedpartial);
+        $this->check_current_mark(2 / 3);
+    }
+
+    public function test_immediate_feedback_unfinished_puzzle(): void {
+        $this->start('immediatefeedback');
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(4));
+        $this->check_current_state(question_state::$invalid);
+
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(9));
+        $this->check_current_state(question_state::$gradedright);
+        $this->check_current_mark(1);
+    }
+}

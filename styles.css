@@ -29,13 +29,45 @@
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
 }
 
+.que.jigsaw .jigsaw-piece-snapped .jigsaw-piece-outline {
+    stroke: rgba(0, 0, 0, 0.2);
+}
+
+/* After the snapped style, so a selected piece always shows. */
 .que.jigsaw .jigsaw-piece-selected .jigsaw-piece-outline {
     stroke: var(--bs-primary, #0f6cbf);
     stroke-width: 3;
 }
 
-.que.jigsaw .jigsaw-piece-snapped .jigsaw-piece-outline {
-    stroke: rgba(0, 0, 0, 0.2);
+/* The rotate handle on the selected piece: a grip on a stem from its middle. */
+.que.jigsaw .jigsaw-rotate-handle {
+    cursor: grab;
+}
+
+.que.jigsaw .jigsaw-rotate-handle-hidden {
+    display: none;
+}
+
+.que.jigsaw .jigsaw-rotate-stem {
+    stroke: var(--bs-primary, #0f6cbf);
+    stroke-width: 2;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+}
+
+.que.jigsaw .jigsaw-rotate-grip {
+    fill: var(--bs-primary, #0f6cbf);
+    stroke: #fff;
+    stroke-width: 2;
+}
+
+.que.jigsaw .jigsaw-rotate-icon {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
 }
 
 .que.jigsaw .jigsaw-controls {

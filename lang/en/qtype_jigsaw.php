@@ -35,6 +35,11 @@ $string['announcereset'] = 'All the pieces are back where they started.';
 $string['announceturned'] = 'Turned to {$a->degrees} degrees.';
 $string['boardlabel'] = 'Jigsaw puzzle';
 $string['changeshapes'] = 'Change the shapes';
+$string['checkpartial'] = 'Check unfinished puzzles';
+$string['checkpartial_help'] = 'Without this, Check does nothing until every piece is in its correct place: it only says how many pieces are still out of place, and does not use a try. So in interactive mode the penalty and hints are never used, and a finished puzzle always gets full marks.
+
+With this, Check marks the puzzle as it is, as soon as any piece has moved. Each Check uses a try, the hints are shown, and the penalty applies to later tries.';
+$string['checkpartial_setting'] = 'Default for new questions: whether Check marks a puzzle that is not finished, so that tries, hints and penalties are used.';
 $string['correctanswer'] = 'The completed picture:';
 $string['errornoimage'] = 'Add a picture to cut into pieces.';
 $string['errorsize'] = 'Choose the number of rows and columns.';
@@ -76,6 +81,7 @@ $string['placecell'] = 'Row {$a->row}, column {$a->col}';
 $string['placehelp'] = 'Drag the pieces onto the board, or choose a piece and then click where it goes.';
 $string['placeoffboard'] = 'Off the board';
 $string['pleasecomplete'] = 'Put every piece in its correct place. {$a->wrong} of {$a->total} pieces are not in place yet.';
+$string['pleasemove'] = 'Move at least one piece before checking.';
 $string['pluginname'] = 'Jigsaw';
 $string['pluginname_help'] = 'Students put a picture back together by dragging its jigsaw pieces into place on a board, and turning them if needed.';
 $string['pluginname_link'] = 'question/type/jigsaw';

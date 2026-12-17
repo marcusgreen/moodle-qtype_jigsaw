@@ -79,6 +79,13 @@ if ($ADMIN->fulltree) {
     ));
 
     $settings->add(new admin_setting_configcheckbox(
+        'qtype_jigsaw/checkpartial',
+        new lang_string('checkpartial', 'qtype_jigsaw'),
+        new lang_string('checkpartial_setting', 'qtype_jigsaw'),
+        0
+    ));
+
+    $settings->add(new admin_setting_configcheckbox(
         'qtype_jigsaw/freerotation',
         new lang_string('freerotation', 'qtype_jigsaw'),
         new lang_string('freerotation_desc', 'qtype_jigsaw'),

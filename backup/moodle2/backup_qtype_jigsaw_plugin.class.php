@@ -45,7 +45,7 @@ class backup_qtype_jigsaw_plugin extends backup_qtype_plugin {
         // matches the data from get_question_options().
         $options = new backup_nested_element('jigsaw', ['id'], [
             'numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance',
-            'showguide', 'shapeseed', 'gradingmode', 'imagealt',
+            'showguide', 'shapeseed', 'gradingmode', 'checkpartial', 'imagealt',
             'correctfeedback', 'correctfeedbackformat',
             'partiallycorrectfeedback', 'partiallycorrectfeedbackformat',
             'incorrectfeedback', 'incorrectfeedbackformat',

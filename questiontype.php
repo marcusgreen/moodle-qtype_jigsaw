@@ -66,6 +66,7 @@ class qtype_jigsaw extends question_type {
             'showguide',
             'shapeseed',
             'gradingmode',
+            'checkpartial',
             'imagealt',
         ];
     }
@@ -208,6 +209,7 @@ class qtype_jigsaw extends question_type {
             $formdata->snaptolerance = (float) $formdata->snaptolerance;
         }
         $formdata->allowrotation = empty($formdata->allowrotation) ? 0 : 1;
+        $formdata->checkpartial = empty($formdata->checkpartial) ? 0 : 1;
 
         parent::save_question_options($formdata);
 
@@ -241,6 +243,7 @@ class qtype_jigsaw extends question_type {
     protected function initialise_question_instance(question_definition $question, $questiondata) {
         parent::initialise_question_instance($question, $questiondata);
         $question->allowrotation = (bool) $question->allowrotation;
+        $question->checkpartial = (bool) $question->checkpartial;
         $question->snaptolerance = (float) $question->snaptolerance;
         $this->initialise_combined_feedback($question, $questiondata, true);
     }
@@ -298,6 +301,7 @@ class qtype_jigsaw extends question_type {
             'showguide' => qtype_jigsaw_question::GUIDE_NONE,
             'shapeseed' => 0,
             'gradingmode' => qtype_jigsaw_question::GRADING_PARTIAL,
+            'checkpartial' => 0,
         ];
         foreach ($defaults as $field => $default) {
             $question->$field = $format->getpath($data, ['#', $field, 0, '#'], $default);
@@ -326,7 +330,8 @@ class qtype_jigsaw extends question_type {
     public function export_to_xml($question, qformat_xml $format, $extra = null) {
         $options = $question->options;
         $output = '';
-        $fields = ['numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance', 'showguide', 'shapeseed', 'gradingmode'];
+        $fields = ['numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance', 'showguide', 'shapeseed', 'gradingmode',
+            'checkpartial'];
         foreach ($fields as $field) {
             $output .= "    <{$field}>" . s($options->$field) . "</{$field}>\n";
         }

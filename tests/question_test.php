@@ -285,4 +285,17 @@ final class question_test extends \advanced_testcase {
         $this->assertEquals(new question_classified_response(0, get_string('incorrect', 'question'), 0), $classified[1]);
         $this->assertEquals(question_classified_response::no_response(), $classified[2]);
     }
+
+    public function test_check_partial_makes_unfinished_puzzles_complete(): void {
+        $question = $this->make_question(['checkpartial' => true]);
+        $untouched = $this->make_response($question);
+        $partial = $this->make_partial_response($question, 3);
+
+        $this->assertFalse($question->is_complete_response($untouched));
+        $this->assertSame(get_string('pleasemove', 'qtype_jigsaw'), $question->get_validation_error($untouched));
+        $this->assertTrue($question->is_complete_response($partial));
+        $this->assertSame('', $question->get_validation_error($partial));
+        // Grading is the same either way.
+        $this->assertEqualsWithDelta(1 / 3, $question->grade_response($partial)[0], 0.0000001);
+    }
 }

@@ -130,6 +130,10 @@ class qtype_jigsaw_edit_form extends question_edit_form {
         );
         $mform->addHelpButton('gradingmode', 'gradingmode', 'qtype_jigsaw');
 
+        $mform->addElement('advcheckbox', 'checkpartial', get_string('checkpartial', 'qtype_jigsaw'));
+        $mform->setDefault('checkpartial', $config->checkpartial ?? 0);
+        $mform->addHelpButton('checkpartial', 'checkpartial', 'qtype_jigsaw');
+
         $this->add_combined_feedback_fields(true);
         $this->add_interactive_settings(true, true);
     }

@@ -16,6 +16,7 @@
         <FIELD NAME="showguide" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 none, 1 faint image, 2 outline grid."/>
         <FIELD NAME="shapeseed" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Seed for the tab shapes of the pieces."/>
         <FIELD NAME="gradingmode" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="0 partial credit, 1 all or nothing."/>
+        <FIELD NAME="checkpartial" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether Check marks a puzzle that is not finished, so tries and hints are used."/>
         <FIELD NAME="imagealt" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Description of the finished picture."/>
         <FIELD NAME="correctfeedback" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="correctfeedbackformat" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

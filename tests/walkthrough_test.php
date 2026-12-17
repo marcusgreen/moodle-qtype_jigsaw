@@ -16,6 +16,7 @@
 
 namespace qtype_jigsaw;
 
+use question_hint_with_parts;
 use question_state;
 use test_question_maker;
 
@@ -260,5 +261,68 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->assertStringNotContainsString('role="button"', $html);
         $this->assertStringNotContainsString('data-action="reset"', $html);
         $this->assertStringNotContainsString('data-region="announce"', $html);
+    }
+
+    /**
+     * Start an interactive attempt where Check marks unfinished puzzles, with two hints.
+     *
+     * @param bool $clearwrong whether the first hint sends wrong pieces back.
+     */
+    protected function start_checking_partial(bool $clearwrong = false): void {
+        $this->start('interactive', ['checkpartial' => true, 'hints' => [
+            new question_hint_with_parts(1, 'First hint', FORMAT_HTML, true, $clearwrong),
+            new question_hint_with_parts(2, 'Second hint', FORMAT_HTML, true, false),
+        ]]);
+    }
+
+    public function test_interactive_check_partial_uses_tries_hints_and_penalty(): void {
+        $this->start_checking_partial();
+
+        // Nothing moved: Check asks for a move and does not use a try.
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(0));
+        $this->check_current_state(question_state::$invalid);
+
+        // Three pieces in place: Check marks it, shows the first hint and how many are right.
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(3));
+        $this->check_current_state(question_state::$todo);
+        $this->check_current_mark(null);
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $this->assertStringContainsString('First hint', $html);
+        $this->assertStringContainsString(get_string('numpartscorrect', 'qtype_jigsaw', 3), $html);
+
+        // Try again and finish the puzzle: full marks less one penalty.
+        $this->process_submission(['-tryagain' => 1]);
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(9));
+        $this->check_current_state(question_state::$gradedright);
+        $this->check_current_mark(1 - 0.3333333);
+    }
+
+    public function test_interactive_check_partial_out_of_tries(): void {
+        $this->start_checking_partial();
+        foreach ([3, 4] as $count) {
+            $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place($count));
+            $this->process_submission(['-tryagain' => 1]);
+        }
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(6));
+        // Last of three tries: 6 of 9 less two penalties.
+        $this->check_current_state(question_state::$gradedpartial);
+        $this->check_current_mark(max(0, 6 / 9 - 2 * 0.3333333));
+    }
+
+    public function test_interactive_hint_sends_wrong_pieces_back(): void {
+        $this->start_checking_partial(true);
+        $response = $this->response_with_pieces_in_place(2);
+        // Piece 9 in piece 3's cell: wrong.
+        $response['p8'] = $this->question->get_correct_response()['p2'];
+        $this->process_submission(['-submit' => 1] + $response);
+
+        // The page after Check holds the cleared response in hidden fields, which Try again posts.
+        $html = $this->quba->render_question($this->slot, $this->displayoptions);
+        $prefix = preg_quote($this->quba->get_field_prefix($this->slot), '~');
+        $field = fn($name, $value) => '~<input type="hidden" name="' . $prefix . $name
+            . '" value="' . preg_quote($value, '~') . '"~';
+        $this->assertMatchesRegularExpression($field('p0', $response['p0']), $html);
+        $this->assertMatchesRegularExpression($field('p1', $response['p1']), $html);
+        $this->assertMatchesRegularExpression($field('p8', $this->question->format_piece($this->question->scatter[8])), $html);
     }
 }

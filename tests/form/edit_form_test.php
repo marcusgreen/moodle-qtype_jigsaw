@@ -118,7 +118,7 @@ final class edit_form_test extends \advanced_testcase {
 
         $this->assertStringContainsString('data-maxsize="' . \qtype_jigsaw::IMAGE_MAX_SIZE . '"', $html);
         $names = ['imagealt', 'numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance', 'showguide',
-            'shapeseed', 'gradingmode', 'correctfeedback', 'hint[0]'];
+            'shapeseed', 'gradingmode', 'checkpartial', 'correctfeedback', 'hint[0]'];
         foreach ($names as $name) {
             $this->assertStringContainsString('name="' . $name, $html, $name);
         }

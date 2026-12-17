@@ -186,7 +186,7 @@ final class questiontype_test extends \advanced_testcase {
         $old = \question_bank::load_question_data($question->id);
         foreach (
             ['numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance', 'showguide', 'shapeseed',
-                'gradingmode', 'imagealt', 'partiallycorrectfeedback', 'shownumcorrect'] as $field
+                'gradingmode', 'checkpartial', 'imagealt', 'partiallycorrectfeedback', 'shownumcorrect'] as $field
         ) {
             $this->assertEquals($old->options->$field, $new->options->$field, $field);
         }

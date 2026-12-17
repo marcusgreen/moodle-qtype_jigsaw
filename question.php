@@ -85,6 +85,8 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     public $shapeseed;
     /** @var int one of the GRADING_ constants. */
     public $gradingmode;
+    /** @var bool whether Check marks a puzzle that is not finished. */
+    public $checkpartial = false;
     /** @var string description of the finished picture. */
     public $imagealt;
 
@@ -393,13 +395,18 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     }
 
     /**
-     * A response is complete only when every piece is in its own cell.
+     * A response is complete when every piece is in its own cell, or with
+     * checkpartial, as soon as any piece has moved. Complete responses are
+     * marked when Check is pressed, using a try; others are not.
      *
      * @param array $response
      * @return bool
      */
     #[\Override]
     public function is_complete_response(array $response) {
+        if ($this->checkpartial) {
+            return $this->is_gradable_response($response);
+        }
         [$right, $total] = $this->get_num_parts_right($response);
         return $right === $total;
     }
@@ -423,6 +430,12 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
 
     #[\Override]
     public function get_validation_error(array $response) {
+        if ($this->is_complete_response($response)) {
+            return '';
+        }
+        if ($this->checkpartial) {
+            return get_string('pleasemove', 'qtype_jigsaw');
+        }
         [$right, $total] = $this->get_num_parts_right($response);
         if ($right === $total) {
             return '';

@@ -82,6 +82,7 @@ class qtype_jigsaw_test_helper extends question_test_helper {
         $fromform->snaptolerance = '0.2';
         $fromform->showguide = qtype_jigsaw_question::GUIDE_NONE;
         $fromform->gradingmode = qtype_jigsaw_question::GRADING_PARTIAL;
+        $fromform->checkpartial = 0;
         $fromform->penalty = 0.3333333;
         $fromform->hint = [
             ['text' => 'First hint', 'format' => FORMAT_HTML],
@@ -114,6 +115,7 @@ class qtype_jigsaw_test_helper extends question_test_helper {
         $question->showguide = qtype_jigsaw_question::GUIDE_NONE;
         $question->shapeseed = 12345;
         $question->gradingmode = qtype_jigsaw_question::GRADING_PARTIAL;
+        $question->checkpartial = false;
         $question->imagealt = 'A test picture';
         $question->penalty = 0.3333333;
         test_question_maker::set_standard_combined_feedback_fields($question);

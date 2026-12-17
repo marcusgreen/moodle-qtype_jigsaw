@@ -165,4 +165,15 @@ final class edit_form_test extends \advanced_testcase {
         $this->assertSame(get_string('errorsize', 'qtype_jigsaw'), $errors['sizegroup']);
         $this->assertSame(get_string('required'), $errors['snaptolerance']);
     }
+
+    public function test_new_question_gets_shapes_and_preview(): void {
+        [$form] = $this->get_form();
+        $form->set_data((object) ['qtype' => 'jigsaw']);
+        $html = $form->render();
+
+        // The seed is chosen now, so the preview shows the pieces that will be saved.
+        $this->assertMatchesRegularExpression('~name="shapeseed" type="hidden" value="[1-9]\d*"~', $html);
+        $this->assertStringContainsString('data-region="jigsaw-preview"', $html);
+        $this->assertStringContainsString('data-action="changeshapes"', $html);
+    }
 }

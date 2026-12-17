@@ -161,3 +161,28 @@
     max-width: 30rem;
     margin-top: 0.5rem;
 }
+
+/* Edit form: the preview of the cut. */
+.jigsaw-preview .jigsaw-preview-svg {
+    display: block;
+    width: 100%;
+    max-width: 30rem;
+    height: auto;
+}
+
+.jigsaw-preview .jigsaw-preview-empty {
+    fill: var(--bs-light, #f8f9fa);
+    stroke: var(--bs-secondary, #6c757d);
+}
+
+.jigsaw-preview .jigsaw-preview-shadow {
+    fill: none;
+    stroke: rgba(0, 0, 0, 0.6);
+    stroke-width: 3;
+}
+
+.jigsaw-preview .jigsaw-preview-line {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 1.5;
+}

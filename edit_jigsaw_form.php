@@ -38,6 +38,7 @@ require_once($CFG->dirroot . '/question/type/jigsaw/questiontype.php');
 class qtype_jigsaw_edit_form extends question_edit_form {
     #[\Override]
     protected function definition_inner($mform) {
+        global $PAGE;
         $config = get_config('qtype_jigsaw');
 
         $mform->addElement('header', 'imageheader', get_string('imageheader', 'qtype_jigsaw'));
@@ -99,6 +100,20 @@ class qtype_jigsaw_edit_form extends question_edit_form {
         $mform->addElement('select', 'showguide', get_string('showguide', 'qtype_jigsaw'), qtype_jigsaw::get_guide_options());
         $mform->addHelpButton('showguide', 'showguide', 'qtype_jigsaw');
 
+        // The preview is drawn by JavaScript, which also shows the button.
+        $preview = html_writer::div(
+            get_string('previewnojs', 'qtype_jigsaw'),
+            'jigsaw-preview',
+            ['data-region' => 'jigsaw-preview']
+        ) . html_writer::tag('button', get_string('changeshapes', 'qtype_jigsaw'), [
+                'type' => 'button',
+                'class' => 'btn btn-secondary mt-2 d-none',
+                'data-action' => 'changeshapes',
+            ]);
+        $mform->addElement('static', 'jigsawpreview', get_string('preview', 'qtype_jigsaw'), $preview);
+        $mform->addHelpButton('jigsawpreview', 'preview', 'qtype_jigsaw');
+        $PAGE->requires->js_call_amd('qtype_jigsaw/preview', 'init', [$this->context->id]);
+
         // The seed keeps the piece shapes the same each time the question is saved.
         $mform->addElement('hidden', 'shapeseed');
         $mform->setType('shapeseed', PARAM_INT);
@@ -124,6 +139,11 @@ class qtype_jigsaw_edit_form extends question_edit_form {
         $question = parent::data_preprocessing($question);
         $question = $this->data_preprocessing_combined_feedback($question, true);
         $question = $this->data_preprocessing_hints($question, true, true);
+
+        // A new question gets its shapes now, so the preview shows the pieces it will be saved with.
+        if (empty($question->shapeseed)) {
+            $question->shapeseed = qtype_jigsaw::make_shape_seed();
+        }
 
         if (isset($question->snaptolerance)) {
             $question->snaptolerance = qtype_jigsaw::snap_tolerance_key($question->snaptolerance);

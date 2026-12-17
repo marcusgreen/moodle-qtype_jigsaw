@@ -50,3 +50,18 @@ Feature: Create and edit jigsaw questions
     When I click on "#id_submitbutton" "css_element"
     Then I should see "Add a picture to cut into pieces."
     And I should see "A puzzle can have at most 36 pieces."
+
+  Scenario: The preview shows how the picture will be cut
+    Then I should see "Add a picture to see how it will be cut."
+    And the jigsaw preview should show "9" pieces
+    And I upload "question/type/jigsaw/tests/fixtures/picture.jpg" to image editor "1"
+    And I press "Save" in image editor "1"
+    And "//div[@data-region='jigsaw-preview']//*[local-name()='image']" "xpath_element" should exist
+    And I should not see "Add a picture to see how it will be cut."
+    And I set the field "numrows" to "2"
+    And I set the field "numcols" to "4"
+    And the jigsaw preview should show "8" pieces
+    And I change the jigsaw shapes
+    And I set the field "numrows" to "7"
+    And I set the field "numcols" to "7"
+    And I should see "A puzzle can have at most 36 pieces." in the "//div[@data-region='jigsaw-preview']" "xpath_element"

@@ -197,4 +197,49 @@ class behat_qtype_jigsaw extends behat_base {
             );
         }
     }
+
+    /**
+     * Check how many pieces the preview in the question form shows.
+     *
+     * @Then /^the jigsaw preview should show "(?P<count>\d+)" pieces$/
+     * @param int $count
+     */
+    public function the_jigsaw_preview_should_show_pieces(int $count): void {
+        $xpath = "//div[@data-region = 'jigsaw-preview']//*[local-name() = 'path'][contains(@class, 'jigsaw-preview-line')]";
+        $this->spin(
+            function () use ($xpath, $count) {
+                $found = count($this->getSession()->getPage()->findAll('xpath', $xpath));
+                if ($found !== $count) {
+                    throw new ExpectationException("The preview shows {$found} pieces, not {$count}.", $this->getSession());
+                }
+                return true;
+            },
+            [],
+            self::get_extended_timeout()
+        );
+    }
+
+    /**
+     * Press "Change the shapes" and check that the piece shapes changed.
+     *
+     * @When /^I change the jigsaw shapes$/
+     */
+    public function i_change_the_jigsaw_shapes(): void {
+        $seed = $this->find('xpath_element', "//input[@name = 'shapeseed']", false, false, 0);
+        $before = $seed->getValue();
+        $paths = "//div[@data-region = 'jigsaw-preview']//*[local-name() = 'path'][contains(@class, 'jigsaw-preview-line')]";
+        $outline = $this->find('xpath_element', $paths)->getAttribute('d');
+        $this->execute('behat_forms::press_button', [get_string('changeshapes', 'qtype_jigsaw')]);
+        $this->spin(
+            function () use ($seed, $before, $paths, $outline) {
+                $after = $this->find('xpath_element', $paths)->getAttribute('d');
+                if ($seed->getValue() === $before || $after === $outline) {
+                    throw new ExpectationException('The shapes did not change.', $this->getSession());
+                }
+                return true;
+            },
+            [],
+            self::get_extended_timeout()
+        );
+    }
 }

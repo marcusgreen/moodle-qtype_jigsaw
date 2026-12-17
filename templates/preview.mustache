@@ -1,0 +1,63 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+}}
+{{!
+    @template qtype_jigsaw/preview
+
+    The preview in the question form: the picture with the outline of every
+    piece drawn over it, from qtype_jigsaw_get_preview.
+
+    Context variables required for this template:
+    * imageurl - the picture, or empty if there is none yet.
+    * width, height - the size of the board.
+    * paths - list of pieces, each with d, its SVG path data.
+    * count - the number of pieces.
+    * error - why there is no preview, if there is not.
+
+    Example context (json):
+    {
+        "imageurl": "https://example.com/picture.jpg",
+        "width": 600,
+        "height": 400,
+        "paths": [
+            {"d": "M0,0L300,0L300,200L0,200L0,0Z"},
+            {"d": "M300,0L600,0L600,200L300,200L300,0Z"}
+        ],
+        "count": 2,
+        "error": ""
+    }
+}}
+{{#error}}
+<div class="alert alert-warning mb-0">{{error}}</div>
+{{/error}}
+{{^error}}
+<svg class="jigsaw-preview-svg" viewBox="0 0 {{width}} {{height}}" xmlns="http://www.w3.org/2000/svg" role="img"
+        aria-label="{{#str}} previewlabel, qtype_jigsaw, {{count}} {{/str}}">
+    {{#imageurl}}
+    <image href="{{imageurl}}" x="0" y="0" width="{{width}}" height="{{height}}" preserveAspectRatio="none"/>
+    {{/imageurl}}
+    {{^imageurl}}
+    <rect class="jigsaw-preview-empty" x="0" y="0" width="{{width}}" height="{{height}}"/>
+    {{/imageurl}}
+    {{#paths}}
+    <path class="jigsaw-preview-shadow" d="{{d}}" vector-effect="non-scaling-stroke"/>
+    <path class="jigsaw-preview-line" d="{{d}}" vector-effect="non-scaling-stroke"/>
+    {{/paths}}
+</svg>
+{{^imageurl}}
+<p class="form-text text-muted mb-0">{{#str}} previewnopicture, qtype_jigsaw {{/str}}</p>
+{{/imageurl}}
+{{/error}}

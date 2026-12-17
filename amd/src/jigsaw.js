@@ -150,10 +150,14 @@ class Jigsaw {
             const input = root.querySelector(`input[data-piece="${n}"]`);
             const [x, y, r] = input.value.split(',').map(parseFloat);
             // Where the piece is drawn, which lags behind x, y and r while it is animated.
-            const piece = {n, element, input, x, y, r, inner: element.querySelector('g'), shown: [x, y, r], animation: null};
+            // Students know pieces by a number that does not say where they go.
+            const label = parseInt(element.dataset.label) || n + 1;
+            const piece = {n, label, element, input, x, y, r, inner: element.querySelector('g'), shown: [x, y, r], animation: null};
             this.pieces.set(n, piece);
             this.updateSnapped(piece);
         });
+        // The arrow keys go through the pieces in the order of their numbers.
+        this.order = [...this.pieces.values()].sort((a, b) => a.label - b.label);
 
         this.svg.addEventListener('pointerdown', (e) => this.handlePointerDown(e));
         this.svg.addEventListener('pointermove', (e) => this.handlePointerMove(e));
@@ -510,7 +514,7 @@ class Jigsaw {
         this.raise(piece);
         this.moveTo(piece, col / this.numCols, row / this.numRows, true);
         if (!this.drop(piece)) {
-            this.announce('announcedropped', {piece: piece.n + 1, place: this.describePlace(piece)});
+            this.announce('announcedropped', {piece: piece.label, place: this.describePlace(piece)});
         }
     }
 
@@ -585,9 +589,9 @@ class Jigsaw {
             this.pickUp(piece);
         } else if (ARROWS[e.key]) {
             const [dx, dy] = ARROWS[e.key];
-            this.focusPiece(piece.n + dx + dy);
+            this.focusPiece(this.order.indexOf(piece) + dx + dy);
         } else if (e.key === 'Home' || e.key === 'End') {
-            this.focusPiece(e.key === 'Home' ? 0 : this.pieces.size - 1);
+            this.focusPiece(e.key === 'Home' ? 0 : this.order.length - 1);
         } else {
             return this.handleTurnKey(piece, e);
         }
@@ -622,7 +626,7 @@ class Jigsaw {
         this.raise(piece);
         piece.element.classList.add(CLASSES.CARRIED);
         piece.element.setAttribute('aria-pressed', 'true');
-        this.announce('announcepickedup', {piece: piece.n + 1, place: this.describePlace(piece)});
+        this.announce('announcepickedup', {piece: piece.label, place: this.describePlace(piece)});
     }
 
     /**
@@ -632,7 +636,7 @@ class Jigsaw {
         const piece = this.carry.piece;
         this.endCarry();
         if (!this.drop(piece)) {
-            this.announce('announcedropped', {piece: piece.n + 1, place: this.describePlace(piece)});
+            this.announce('announcedropped', {piece: piece.label, place: this.describePlace(piece)});
         }
     }
 
@@ -645,7 +649,7 @@ class Jigsaw {
         [piece.x, piece.y, piece.r] = [x, y, r];
         this.animate(piece);
         this.updateSnapped(piece);
-        this.announce('announcecancelled', {piece: piece.n + 1, place: this.describePlace(piece)});
+        this.announce('announcecancelled', {piece: piece.label, place: this.describePlace(piece)});
     }
 
     /**
@@ -683,13 +687,13 @@ class Jigsaw {
     }
 
     /**
-     * Move the focus to a piece, by number.
+     * Move the focus to a piece, by its place in the order of the pieces' numbers.
      *
-     * @param {number} n wraps round at either end.
+     * @param {number} index wraps round at either end.
      */
-    focusPiece(n) {
-        const count = this.pieces.size;
-        const piece = this.pieces.get(((n % count) + count) % count);
+    focusPiece(index) {
+        const count = this.order.length;
+        const piece = this.order[((index % count) + count) % count];
         this.makeTabStop(piece);
         piece.element.focus({preventScroll: true});
     }
@@ -759,7 +763,7 @@ class Jigsaw {
         const placed = [...this.pieces.values()].filter((other) => other === piece || this.isInPlace(other)).length;
         const [homeX, homeY] = this.home(piece);
         this.announce('announceinplace', {
-            piece: piece.n + 1,
+            piece: piece.label,
             row: Math.round(homeY * this.numRows) + 1,
             col: Math.round(homeX * this.numCols) + 1,
             placed,

@@ -130,6 +130,19 @@ final class question_test extends \advanced_testcase {
         }
     }
 
+    public function test_scatter_free_rotation(): void {
+        $this->resetAfterTest();
+        set_config('freerotation', 1, 'qtype_jigsaw');
+        $question = $this->make_question(['allowrotation' => true, 'numrows' => 6, 'numcols' => 6]);
+        $angles = array_unique(array_column($question->scatter, 2));
+        foreach ($angles as $r) {
+            $this->assertSame(0, $r % 15);
+            $this->assertLessThan(360, $r);
+        }
+        // 36 pieces at 24 possible angles: more than the four quarter turns.
+        $this->assertGreaterThan(4, count($angles));
+    }
+
     public function test_scatter_saved_with_attempt(): void {
         $question = test_question_maker::make_question('jigsaw', 'threebythree');
         $step = new question_attempt_step();
@@ -297,5 +310,30 @@ final class question_test extends \advanced_testcase {
         $this->assertSame('', $question->get_validation_error($partial));
         // Grading is the same either way.
         $this->assertEqualsWithDelta(1 / 3, $question->grade_response($partial)[0], 0.0000001);
+    }
+
+    public function test_piece_labels_do_not_give_away_the_answer(): void {
+        $question = $this->make_question();
+        $labels = $question->get_piece_labels();
+
+        $this->assertSame(range(0, 8), array_keys($labels));
+        $this->assertEqualsCanonicalizing(range(1, 9), array_values($labels));
+        // Numbered down the left tray, then down the right.
+        $bylabel = array_flip($labels);
+        ksort($bylabel);
+        $previous = null;
+        foreach ($bylabel as $n) {
+            [$x, $y] = $question->scatter[$n];
+            $key = [$x > 0.5, $y, $x];
+            if ($previous !== null) {
+                $this->assertGreaterThanOrEqual(0, $key <=> $previous);
+            }
+            $previous = $key;
+        }
+    }
+
+    public function test_piece_labels_without_scatter(): void {
+        $question = test_question_maker::make_question('jigsaw', 'threebythree');
+        $this->assertSame(array_combine(range(0, 8), range(1, 9)), $question->get_piece_labels());
     }
 }

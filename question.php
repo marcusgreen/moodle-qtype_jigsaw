@@ -58,6 +58,8 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
 
     /** How far, in degrees, a piece may be turned from upright and still be correct. */
     const ROTATION_TOLERANCE = 15;
+    /** Degrees a piece turns at a time when the site allows free rotation. */
+    const FREE_ROTATION_STEP = 15;
     /** Width of each tray beside the board, as a fraction of the board width. */
     const TRAY_WIDTH = 0.5;
     /** Gap between the board and each tray, as a fraction of the board width. */
@@ -187,6 +189,9 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
         $jitterx = min($stepx ?: self::TRAY_WIDTH - $width, $width) * self::SCATTER_JITTER;
         $jittery = min($stepy ?: 1 - $height, $height) * self::SCATTER_JITTER;
 
+        // Quarter turns, or with the free rotation setting any of the angles a piece can be turned to.
+        $rotationstep = get_config('qtype_jigsaw', 'freerotation') ? self::FREE_ROTATION_STEP : 90;
+
         $scatter = [];
         foreach ($pieces as $i => $n) {
             $slot = intdiv($i, 2);
@@ -197,11 +202,36 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
             // Keep the nudged piece inside its tray.
             $x = max($trays[$i % 2], min($trays[$i % 2] + self::TRAY_WIDTH - $width, $x));
             $y = max(0, min(1 - $height, $y));
-            $r = $this->allowrotation ? 90 * random_int(0, 3) : 0;
+            $r = $this->allowrotation ? $rotationstep * random_int(0, intdiv(360, $rotationstep) - 1) : 0;
             $scatter[$n] = [round($x, 4), round($y, 4), $r];
         }
         ksort($scatter);
         return $scatter;
+    }
+
+    /**
+     * The numbers students know the pieces by, "Piece 1" and so on.
+     *
+     * They must not give away where a piece goes, so pieces are numbered in
+     * the order they lie at the start: down the left tray, then down the right.
+     *
+     * @return int[] piece number => its number for students, from 1.
+     */
+    public function get_piece_labels(): array {
+        $pieces = range(0, $this->get_num_pieces() - 1);
+        if (count($this->scatter) === count($pieces)) {
+            usort($pieces, function (int $a, int $b): int {
+                [$ax, $ay] = $this->scatter[$a];
+                [$bx, $by] = $this->scatter[$b];
+                return [$ax > 0.5, $ay, $ax] <=> [$bx > 0.5, $by, $bx];
+            });
+        }
+        $labels = [];
+        foreach ($pieces as $i => $n) {
+            $labels[$n] = $i + 1;
+        }
+        ksort($labels);
+        return $labels;
     }
 
     /**

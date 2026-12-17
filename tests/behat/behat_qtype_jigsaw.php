@@ -17,8 +17,9 @@
 /**
  * Step definitions for jigsaw questions.
  *
- * Pieces are named as students see them, "Piece 1" being the top left of
- * the finished picture, and questions are numbered from 1 down the page.
+ * Pieces are numbered by their place in the finished picture, 1 being the top
+ * left, not by the numbers students see, which follow the order the pieces
+ * start in. Questions are numbered from 1 down the page.
  * Steps for the image editor in the question form are in local_imageeditor.
  *
  * @package    qtype_jigsaw
@@ -52,7 +53,7 @@ class behat_qtype_jigsaw extends behat_base {
     /**
      * The SVG group for a piece.
      *
-     * @param int $piece the piece number students see, starting at 1.
+     * @param int $piece the piece's place in the finished picture, starting at 1.
      * @param int $question
      * @return NodeElement
      */

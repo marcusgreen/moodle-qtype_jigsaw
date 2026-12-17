@@ -37,8 +37,6 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
     /** Board size used when the picture is missing. */
     const DEFAULT_BOARD_SIZE = 600;
 
-    /** Degrees a piece turns at a time when the site allows free rotation. */
-    const FREE_ROTATION_STEP = 15;
 
     #[\Override]
     public function formulation_and_controls(question_attempt $qa, question_display_options $options) {
@@ -62,13 +60,15 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
         $showcorrectness = $options->readonly && $options->correctness;
         $markradius = min($width / $question->numcols, $height / $question->numrows) * 0.15;
 
+        $labels = $question->get_piece_labels();
         $pieces = [];
         for ($n = 0; $n < $question->get_num_pieces(); $n++) {
             $position = $this->get_piece_position($question, $response, $n);
             [$correctx, $correcty] = $question->get_correct_position($n);
             $piece = [
                 'n' => $n,
-                'label' => get_string('piecelabel', 'qtype_jigsaw', $n + 1),
+                'number' => $labels[$n],
+                'label' => get_string('piecelabel', 'qtype_jigsaw', $labels[$n]),
                 'path' => $shapes->get_path($n),
                 'clipid' => $idprefix . '-clip-' . $n,
                 'translate' => self::format_number(($position[0] - $correctx) * $width) . ' ' .
@@ -77,14 +77,14 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
                 'centrex' => self::format_number(($correctx + 0.5 / $question->numcols) * $width),
                 'centrey' => self::format_number(($correcty + 0.5 / $question->numrows) * $height),
                 'fieldname' => $qa->get_qt_field_name($question->field($n)),
-                'tabindex' => $n === 0 ? 0 : -1,
+                'tabindex' => $labels[$n] === 1 ? 0 : -1,
                 'value' => $question->format_piece($position),
             ];
             if ($showcorrectness) {
                 $correct = $question->is_piece_correct($n, $response);
                 $piece['correct'] = $correct;
                 $piece['incorrect'] = !$correct;
-                $piece['marklabel'] = get_string($correct ? 'piececorrect' : 'pieceincorrect', 'qtype_jigsaw', $n + 1);
+                $piece['marklabel'] = get_string($correct ? 'piececorrect' : 'pieceincorrect', 'qtype_jigsaw', $labels[$n]);
             }
             $pieces[] = $piece;
         }
@@ -109,7 +109,7 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
             'numcols' => (int) $question->numcols,
             'snaptolerance' => (float) $question->snaptolerance,
             'allowrotation' => $question->allowrotation ? 1 : 0,
-            'rotationstep' => get_config('qtype_jigsaw', 'freerotation') ? self::FREE_ROTATION_STEP : 90,
+            'rotationstep' => get_config('qtype_jigsaw', 'freerotation') ? qtype_jigsaw_question::FREE_ROTATION_STEP : 90,
             'minx' => -$traysize,
             'maxx' => 1 + $traysize,
             'scatter' => implode(';', array_map([$question, 'format_piece'], $question->scatter)),

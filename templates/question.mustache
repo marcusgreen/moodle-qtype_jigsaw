@@ -32,6 +32,7 @@
     * minx, maxx - how far left and right the trays reach, as fractions of the board width.
     * scatter - where each piece started, "x,y,r;x,y,r;...", for Reset.
     * pieces.tabindex - 0 for the piece Tab goes to, -1 for the rest.
+    * pieces.number - the number students know the piece by, which does not say where it goes.
     * viewbox - the SVG viewBox.
     * aspectratio - width / height of the viewBox, for CSS.
     * width, height - the size of the board.
@@ -71,7 +72,7 @@
         "markscale": "18",
         "pieces": [
             {"n": 0, "label": "Piece 1", "path": "M0,0L300,0L300,300L0,300L0,0Z", "clipid": "question-1-1-jigsaw-clip-0",
-             "translate": "-320 20", "rotate": "0", "tabindex": 0, "centrex": "150", "centrey": "150",
+             "translate": "-320 20", "rotate": "0", "tabindex": 0, "number": 1, "centrex": "150", "centrey": "150",
              "fieldname": "q1:1_p0", "value": "-0.5333,0.0333,0"}
         ],
         "summary": "",
@@ -106,7 +107,7 @@
         {{/guidegrid}}
         {{#pieces}}
         <g class="jigsaw-piece{{#correct}} jigsaw-piece-correct{{/correct}}{{#incorrect}} jigsaw-piece-incorrect{{/incorrect}}"
-                data-piece="{{n}}" transform="translate({{translate}})"{{#canmove}} tabindex="{{tabindex}}" role="button"
+                data-piece="{{n}}" data-label="{{number}}" transform="translate({{translate}})"{{#canmove}} tabindex="{{tabindex}}" role="button"
                 aria-label="{{label}}" aria-pressed="false" aria-describedby="{{id}}-keyhelp"{{/canmove}}>
             <title>{{label}}</title>
             <g transform="rotate({{rotate}} {{centrex}} {{centrey}})">

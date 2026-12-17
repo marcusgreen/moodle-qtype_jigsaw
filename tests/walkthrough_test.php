@@ -178,7 +178,7 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $html = $this->quba->render_question($this->slot, $this->displayoptions);
 
         // Piece 4 belongs at 200, 200 on a 600 x 600 board, so it is 100, 100 from home.
-        $this->assertMatchesRegularExpression('~data-piece="4" transform="translate\(100 100\)"~', $html);
+        $this->assertMatchesRegularExpression('~data-piece="4" data-label="\d+" transform="translate\(100 100\)"~', $html);
     }
 
     public function test_review_marks_each_piece(): void {
@@ -190,8 +190,10 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
 
         $this->assertSame(3, substr_count($html, 'jigsaw-piece-correct'));
         $this->assertSame(6, substr_count($html, 'jigsaw-piece-incorrect'));
-        $this->assertStringContainsString(get_string('piececorrect', 'qtype_jigsaw', 1), $html);
-        $this->assertStringContainsString(get_string('pieceincorrect', 'qtype_jigsaw', 9), $html);
+        // Marks use the numbers students know the pieces by.
+        $labels = $this->question->get_piece_labels();
+        $this->assertStringContainsString(get_string('piececorrect', 'qtype_jigsaw', $labels[0]), $html);
+        $this->assertStringContainsString(get_string('pieceincorrect', 'qtype_jigsaw', $labels[8]), $html);
         $this->assertStringContainsString('3 of 9 pieces placed correctly', $html);
         $this->assertStringNotContainsString('type="hidden" name="' . $this->quba->get_field_prefix($this->slot) . 'p0', $html);
         $this->assertStringContainsString('Parts, but only parts, of your response are correct.', $html);

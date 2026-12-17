@@ -73,6 +73,21 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     /** @var string description of the finished picture. */
     public $imagealt;
 
+    /** @var string feedback for a correct response. */
+    public $correctfeedback;
+    /** @var int format of $correctfeedback. */
+    public $correctfeedbackformat;
+    /** @var string feedback for a partially correct response. */
+    public $partiallycorrectfeedback;
+    /** @var int format of $partiallycorrectfeedback. */
+    public $partiallycorrectfeedbackformat;
+    /** @var string feedback for an incorrect response. */
+    public $incorrectfeedback;
+    /** @var int format of $incorrectfeedback. */
+    public $incorrectfeedbackformat;
+    /** @var bool whether to show the number of correct pieces in the feedback. */
+    public $shownumcorrect;
+
     /**
      * The number of pieces.
      *

@@ -33,6 +33,25 @@
     stroke: rgba(0, 0, 0, 0.2);
 }
 
+/* A short flash round a piece as it snaps into place, unless the user prefers reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+    .que.jigsaw .jigsaw-piece-just-snapped .jigsaw-piece-outline {
+        animation: qtype-jigsaw-snap 0.6s ease-out;
+    }
+}
+
+@keyframes qtype-jigsaw-snap {
+    0% {
+        stroke: var(--bs-success, #357a32);
+        stroke-width: 6;
+    }
+
+    100% {
+        stroke: rgba(0, 0, 0, 0.2);
+        stroke-width: 1;
+    }
+}
+
 /* After the snapped style, so a selected piece always shows. */
 .que.jigsaw .jigsaw-piece-selected .jigsaw-piece-outline {
     stroke: var(--bs-primary, #0f6cbf);

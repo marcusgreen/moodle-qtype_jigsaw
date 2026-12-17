@@ -42,6 +42,7 @@
  */
 
 import {getString} from 'core/str';
+import Pending from 'core/pending';
 
 /** How far, in degrees, a piece may be turned from upright and still snap. */
 const ROTATION_TOLERANCE = 15;
@@ -51,6 +52,12 @@ const DRAG_THRESHOLD = 4;
 
 /** Most milliseconds between two taps on a piece for them to turn it. */
 const DOUBLE_TAP_TIME = 400;
+
+/** How long a piece takes to slide or turn into place, in milliseconds. */
+const ANIMATION_TIME = 180;
+
+/** How long the outline of a piece that has just snapped stays highlighted, in milliseconds. */
+const SNAP_PULSE_TIME = 600;
 
 /** How far a piece moves for an arrow key with Shift, as a fraction of a piece. */
 const FINE_STEP = 0.1;
@@ -74,6 +81,7 @@ const SELECTORS = {
 const CLASSES = {
     CARRIED: 'jigsaw-piece-carried',
     DRAGGING: 'jigsaw-piece-dragging',
+    JUST_SNAPPED: 'jigsaw-piece-just-snapped',
     HANDLE: 'jigsaw-rotate-handle',
     HANDLE_HIDDEN: 'jigsaw-rotate-handle-hidden',
     SELECTED: 'jigsaw-piece-selected',
@@ -141,7 +149,8 @@ class Jigsaw {
             const n = parseInt(element.dataset.piece);
             const input = root.querySelector(`input[data-piece="${n}"]`);
             const [x, y, r] = input.value.split(',').map(parseFloat);
-            const piece = {n, element, input, x, y, r, inner: element.querySelector('g')};
+            // Where the piece is drawn, which lags behind x, y and r while it is animated.
+            const piece = {n, element, input, x, y, r, inner: element.querySelector('g'), shown: [x, y, r], animation: null};
             this.pieces.set(n, piece);
             this.updateSnapped(piece);
         });
@@ -430,7 +439,7 @@ class Jigsaw {
             // Settle on the nearest step, then snap if it is now in place.
             const piece = drag.piece;
             piece.r = (Math.round(piece.r / this.rotationStep) * this.rotationStep) % 360;
-            this.draw(piece);
+            this.animate(piece);
             this.drop(piece);
             return;
         }
@@ -459,11 +468,16 @@ class Jigsaw {
      * @param {Object} piece
      * @param {number} x
      * @param {number} y
+     * @param {boolean} animated slide there, rather than jump, as for keys and clicks.
      */
-    moveTo(piece, x, y) {
+    moveTo(piece, x, y, animated = false) {
         piece.x = Math.min(this.maxX - this.pieceWidth, Math.max(this.minX, x));
         piece.y = Math.min(1 - this.pieceHeight, Math.max(0, y));
-        this.draw(piece);
+        if (animated) {
+            this.animate(piece);
+        } else {
+            this.draw(piece);
+        }
     }
 
     /**
@@ -476,7 +490,8 @@ class Jigsaw {
         if (snapped) {
             [piece.x, piece.y] = this.home(piece);
             piece.r = 0;
-            this.draw(piece);
+            this.animate(piece);
+            this.pulse(piece);
             this.announceInPlace(piece);
         }
         this.updateSnapped(piece);
@@ -493,7 +508,7 @@ class Jigsaw {
      */
     placeInCell(piece, row, col) {
         this.raise(piece);
-        this.moveTo(piece, col / this.numCols, row / this.numRows);
+        this.moveTo(piece, col / this.numCols, row / this.numRows, true);
         if (!this.drop(piece)) {
             this.announce('announcedropped', {piece: piece.n + 1, place: this.describePlace(piece)});
         }
@@ -628,7 +643,7 @@ class Jigsaw {
         const {piece, x, y, r} = this.carry;
         this.endCarry();
         [piece.x, piece.y, piece.r] = [x, y, r];
-        this.draw(piece);
+        this.animate(piece);
         this.updateSnapped(piece);
         this.announce('announcecancelled', {piece: piece.n + 1, place: this.describePlace(piece)});
     }
@@ -662,7 +677,7 @@ class Jigsaw {
             x = (Math.round(x * this.numCols) + dx) / this.numCols;
             y = (Math.round(y * this.numRows) + dy) / this.numRows;
         }
-        this.moveTo(piece, x, y);
+        this.moveTo(piece, x, y, true);
         piece.element.classList.remove(CLASSES.SNAPPED);
         this.announcePlace(piece);
     }
@@ -699,7 +714,7 @@ class Jigsaw {
             const start = this.scatter[piece.n];
             if (start && start.length === 3 && start.every(Number.isFinite)) {
                 [piece.x, piece.y, piece.r] = start;
-                this.draw(piece);
+                this.animate(piece);
                 this.updateSnapped(piece);
                 this.save(piece);
             }
@@ -792,7 +807,7 @@ class Jigsaw {
             return;
         }
         piece.r = ((piece.r + direction * this.rotationStep) % 360 + 360) % 360;
-        this.draw(piece);
+        this.animate(piece);
         if (this.carry && this.carry.piece === piece) {
             // Carried pieces settle when they are put down.
             piece.element.classList.remove(CLASSES.SNAPPED);
@@ -864,16 +879,95 @@ class Jigsaw {
      * @param {Object} piece
      */
     draw(piece) {
-        const [homeX, homeY] = this.home(piece);
-        const dx = (piece.x - homeX) * this.width;
-        const dy = (piece.y - homeY) * this.height;
-        const centreX = (homeX + this.pieceWidth / 2) * this.width;
-        const centreY = (homeY + this.pieceHeight / 2) * this.height;
-        piece.element.setAttribute('transform', `translate(${dx} ${dy})`);
-        piece.inner.setAttribute('transform', `rotate(${piece.r} ${centreX} ${centreY})`);
+        this.stopAnimation(piece);
+        this.render(piece, piece.x, piece.y, piece.r);
         if (piece === this.selected) {
             this.drawHandle();
         }
+    }
+
+    /**
+     * Draw a piece at a position, which may be part way through an animation.
+     *
+     * @param {Object} piece
+     * @param {number} x
+     * @param {number} y
+     * @param {number} r
+     */
+    render(piece, x, y, r) {
+        const [homeX, homeY] = this.home(piece);
+        const dx = (x - homeX) * this.width;
+        const dy = (y - homeY) * this.height;
+        const centreX = (homeX + this.pieceWidth / 2) * this.width;
+        const centreY = (homeY + this.pieceHeight / 2) * this.height;
+        piece.element.setAttribute('transform', `translate(${dx} ${dy})`);
+        piece.inner.setAttribute('transform', `rotate(${r} ${centreX} ${centreY})`);
+        piece.shown = [x, y, r];
+    }
+
+    /**
+     * Slide and turn a piece from where it is drawn to where it now is, or
+     * jump there if the user prefers reduced motion.
+     *
+     * @param {Object} piece
+     */
+    animate(piece) {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || !window.requestAnimationFrame) {
+            this.draw(piece);
+            return;
+        }
+        this.stopAnimation(piece);
+        const [fromX, fromY, fromR] = piece.shown;
+        // Turn the short way round.
+        const turn = ((piece.r - fromR) % 360 + 540) % 360 - 180;
+        const pending = new Pending('qtype_jigsaw/animate');
+        const start = performance.now();
+        const step = (now) => {
+            const t = Math.min(1, (now - start) / ANIMATION_TIME);
+            if (t >= 1) {
+                piece.animation = null;
+                this.render(piece, piece.x, piece.y, piece.r);
+                pending.resolve();
+                return;
+            }
+            // Ease out: quick at first, settling gently.
+            const e = 1 - Math.pow(1 - t, 3);
+            this.render(piece, fromX + (piece.x - fromX) * e, fromY + (piece.y - fromY) * e, fromR + turn * e);
+            piece.animation.frame = requestAnimationFrame(step);
+        };
+        piece.animation = {pending, frame: requestAnimationFrame(step)};
+        if (piece === this.selected) {
+            this.drawHandle();
+        }
+    }
+
+    /**
+     * Stop a piece's animation, leaving it where it is drawn.
+     *
+     * @param {Object} piece
+     */
+    stopAnimation(piece) {
+        if (piece.animation) {
+            cancelAnimationFrame(piece.animation.frame);
+            piece.animation.pending.resolve();
+            piece.animation = null;
+        }
+    }
+
+    /**
+     * Briefly highlight the outline of a piece that has snapped into place.
+     * The highlight is left out by the CSS when the user prefers reduced motion.
+     *
+     * @param {Object} piece
+     */
+    pulse(piece) {
+        piece.element.classList.remove(CLASSES.JUST_SNAPPED);
+        // Restart the CSS animation if it is still running.
+        piece.element.getBoundingClientRect();
+        piece.element.classList.add(CLASSES.JUST_SNAPPED);
+        clearTimeout(piece.pulseTimer);
+        piece.pulseTimer = setTimeout(() => piece.element.classList.remove(CLASSES.JUST_SNAPPED), SNAP_PULSE_TIME);
     }
 
     /**

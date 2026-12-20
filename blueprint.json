@@ -1,0 +1,119 @@
+{
+    "$schema": "https://ateeducacion.github.io/moodle-playground/assets/blueprints/blueprint-schema.json",
+    "preferredVersions": {
+        "php": "8.3",
+        "moodle": "5.0"
+    },
+    "landingPage": "/mod/quiz/view.php?id=2",
+    "constants": {
+        "ADMIN_USER": "admin",
+        "ADMIN_PASS": "test",
+        "ADMIN_EMAIL": "admin@example.com"
+    },
+    "steps": [
+        {
+            "step": "installMoodle",
+            "options": {
+                "adminUser": "{{ADMIN_USER}}",
+                "adminPass": "{{ADMIN_PASS}}",
+                "adminEmail": "{{ADMIN_EMAIL}}",
+                "siteName": "Jigsaw Question Type Demo",
+                "locale": "en",
+                "timezone": "Europe/London"
+            }
+        },
+        {
+            "step": "login",
+            "username": "{{ADMIN_USER}}"
+        },
+        {
+            "step": "installMoodlePlugin",
+            "pluginType": "local",
+            "pluginName": "imageeditor",
+            "url": "https://github.com/marcusgreen/moodle-local_imageeditor/archive/refs/heads/main.zip"
+        },
+        {
+            "step": "installMoodlePlugin",
+            "pluginType": "qtype",
+            "pluginName": "jigsaw",
+            "url": "https://github.com/marcusgreen/moodle-qtype_jigsaw/archive/refs/heads/main.zip"
+        },
+        {
+            "step": "createCategory",
+            "name": "Demo courses"
+        },
+        {
+            "step": "createCourse",
+            "fullname": "Jigsaw Demo Course",
+            "shortname": "JIGSAW01",
+            "category": "Demo courses",
+            "summary": "A quiz of jigsaw questions to try as a student: drag, turn and snap the pieces into place."
+        },
+        {
+            "step": "createUser",
+            "username": "student",
+            "password": "test",
+            "email": "student@example.com",
+            "firstname": "Demo",
+            "lastname": "Student"
+        },
+        {
+            "step": "enrolUser",
+            "username": "{{ADMIN_USER}}",
+            "course": "JIGSAW01",
+            "role": "editingteacher"
+        },
+        {
+            "step": "enrolUser",
+            "username": "student",
+            "course": "JIGSAW01",
+            "role": "student"
+        },
+        {
+            "step": "addModule",
+            "module": "qbank",
+            "course": "JIGSAW01",
+            "section": 0,
+            "name": "Jigsaw Question Bank",
+            "intro": "<p>Question bank for the jigsaw demo.</p>",
+            "type": "system",
+            "visible": 0
+        },
+        {
+            "step": "addModule",
+            "module": "quiz",
+            "course": "JIGSAW01",
+            "section": 1,
+            "name": "Try a jigsaw",
+            "intro": "<p>Three jigsaw questions: drag the pieces onto the board, turn them if needed, and press Check. You can also use the keyboard: Tab to a puzzle, pick a piece up with Enter and move it with the arrow keys.</p>",
+            "preferredbehaviour": "interactive",
+            "browsersecurity": "-",
+            "password": "",
+            "subnet": "",
+            "grade": 3,
+            "questionsperpage": 1,
+            "attempts": 0,
+            "shuffleanswers": 0,
+            "reviewattempt": 69904,
+            "reviewcorrectness": 69904,
+            "reviewmaxmarks": 69904,
+            "reviewmarks": 69904,
+            "reviewspecificfeedback": 69904,
+            "reviewgeneralfeedback": 69904,
+            "reviewrightanswer": 69904,
+            "reviewoverallfeedback": 4368
+        },
+        {
+            "step": "runPhpCode",
+            "code": "if (!defined('CLI_SCRIPT')) {\n    define('CLI_SCRIPT', true);\n}\nrequire('/www/moodle/config.php');\nrequire_once($CFG->dirroot . '/lib/questionlib.php');\nrequire_once($CFG->dirroot . '/question/format/xml/format.php');\nrequire_once($CFG->dirroot . '/mod/quiz/lib.php');\nrequire_once($CFG->dirroot . '/mod/quiz/locallib.php');\ntry {\n    global $DB, $USER;\n    $USER = get_admin();\n\n    $course = $DB->get_record('course', ['shortname' => 'JIGSAW01'], '*', MUST_EXIST);\n    $qbanks = $DB->get_records('qbank', ['course' => $course->id]);\n    if (count($qbanks) !== 1) {\n        throw new \\RuntimeException('Expected one question bank in JIGSAW01, found ' . count($qbanks) . '.');\n    }\n    $qbankcm = get_coursemodule_from_instance('qbank', reset($qbanks)->id, $course->id, false, MUST_EXIST);\n    $qbankcontext = context_module::instance($qbankcm->id);\n    $category = question_get_default_category($qbankcontext->id, true);\n\n    // The example questions, with their pictures, ship with the plugin.\n    $names = ['Farm (3 x 3)', 'Farm (4 x 4, turning pieces)', 'Number square'];\n    $existing = $DB->get_records_sql_menu(\n        \"SELECT q.name, q.id\n           FROM {question} q\n           JOIN {question_versions} qv ON qv.questionid = q.id\n           JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid\n          WHERE qbe.questioncategoryid = ? AND q.qtype = 'jigsaw'\",\n        [$category->id]\n    );\n    if (count(array_intersect($names, array_keys($existing))) < count($names)) {\n        $format = new qformat_xml();\n        $format->setCategory($category);\n        $format->setContexts([$qbankcontext]);\n        $format->setCourse($course);\n        $format->setFilename($CFG->dirroot . '/question/type/jigsaw/examples/jigsaw_examples.xml');\n        $format->setRealfilename('jigsaw_examples.xml');\n        $format->setMatchgrades('error');\n        $format->setCatfromfile(false);\n        $format->setContextfromfile(false);\n        $format->setStoponerror(true);\n        $format->set_display_progress(false);\n        ob_start();\n        try {\n            $imported = $format->importpreprocess() && $format->importprocess() && $format->importpostprocess();\n        } finally {\n            ob_end_clean();\n        }\n        if (!$imported) {\n            throw new \\RuntimeException('The jigsaw example questions could not be imported.');\n        }\n        $existing = $DB->get_records_sql_menu(\n            \"SELECT q.name, q.id\n               FROM {question} q\n               JOIN {question_versions} qv ON qv.questionid = q.id\n               JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid\n              WHERE qbe.questioncategoryid = ? AND q.qtype = 'jigsaw'\",\n            [$category->id]\n        );\n    }\n\n    $quiz = $DB->get_record('quiz', ['course' => $course->id, 'name' => 'Try a jigsaw'], '*', MUST_EXIST);\n    $quizcm = get_coursemodule_from_instance('quiz', $quiz->id, $course->id, false, MUST_EXIST);\n    $quiz->cmid = $quizcm->id;\n    $quiz->cmidnumber = $quizcm->idnumber ?? '';\n    if ((int) $quiz->cmid !== 2) {\n        throw new \\RuntimeException(\"The quiz must be course module 2 for the landing page, but is {$quiz->cmid}.\");\n    }\n\n    // The addModule step does not make the first quiz section, which attempts need.\n    if (!$DB->record_exists('quiz_sections', ['quizid' => $quiz->id])) {\n        $DB->insert_record('quiz_sections', (object) ['quizid' => $quiz->id, 'firstslot' => 1, 'heading' => '',\n            'shufflequestions' => 0]);\n    }\n\n    // One question per page, in order, each worth 1 mark.\n    if (!$DB->record_exists('quiz_slots', ['quizid' => $quiz->id])) {\n        foreach ($names as $page => $name) {\n            if (empty($existing[$name])) {\n                throw new \\RuntimeException(\"The example question '{$name}' is missing.\");\n            }\n            quiz_add_quiz_question((int) $existing[$name], $quiz, $page + 1, 1);\n        }\n    }\n\n    \\mod_quiz\\quiz_settings::create($quiz->id)->get_grade_calculator()->recompute_quiz_sumgrades();\n    $quiz = $DB->get_record('quiz', ['id' => $quiz->id]);\n    $quiz->cmid = $quizcm->id;\n    $quiz->cmidnumber = $quizcm->idnumber ?? '';\n    quiz_update_grades($quiz);\n\n    echo \"Provisioned quiz 'Try a jigsaw' with \" . count($names) . \" jigsaw questions at cmid={$quiz->cmid}.\\n\";\n} catch (\\Throwable $e) {\n    fwrite(STDERR, 'Jigsaw quiz provisioning failed: ' . $e->getMessage() . \"\\n\");\n}\n"
+        },
+        {
+            "step": "login",
+            "username": "student"
+        },
+        {
+            "step": "setLandingPage",
+            "path": "/mod/quiz/view.php?id=2"
+        }
+    ]
+}

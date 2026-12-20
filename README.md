@@ -10,6 +10,14 @@ A Moodle question type where a picture is cut into jigsaw pieces and scattered. 
 
 User documentation, with screenshots: [docs/userdocs.md](docs/userdocs.md)
 
+## Try in Moodle Playground
+
+Click the badge to try the question type in [Moodle Playground](https://moodle-playground.com), a full Moodle site running in your browser with nothing to install. It opens a quiz, "Try a jigsaw", with the three [example questions](examples/jigsaw_examples.xml), logged in as a student. Nothing is saved: closing the tab removes the site.
+
+<a href="https://moodle-playground.com/?blueprint-url=https://raw.githubusercontent.com/marcusgreen/moodle-qtype_jigsaw/refs/heads/main/blueprint.json" target="_blank" rel="noopener"><img src="https://raw.githubusercontent.com/ateeducacion/action-moodle-playground-pr-preview/refs/heads/main/assets/playground-preview-button.svg" alt="Preview in Moodle Playground" width="200"></a>
+
+The demo logins are `student` / `test` and `admin` / `test`. The site is set up by [blueprint.json](blueprint.json).
+
 > **Status:** alpha. Expect changes before a stable release.
 
 ## Requirements
@@ -74,6 +82,7 @@ The plugin stores no personal data of its own. Responses are stored by the quest
 - JavaScript is in `amd/src`. Build it with `./build-amd.sh`, which runs grunt with a suitable Node version (edit the paths in the script for your setup).
 - PHPUnit: `vendor/bin/phpunit --testsuite qtype_jigsaw_testsuite`
 - Behat: `vendor/bin/behat --config <behat dataroot>/behatrun/behat/behat.yml --tags=@qtype_jigsaw`
+- The Moodle Playground demo is set up by `blueprint.json`. Don't edit it by hand: change `tools/playground/build.php` (the steps) or `tools/playground/provision.php` (the PHP that imports the example questions), then run `php tools/playground/build.php`.
 - The piece outlines are made by `classes/shapes.php`. The preview in the form gets them from the `qtype_jigsaw_get_preview` web service, so there is only one copy of that code.
 
 ## License

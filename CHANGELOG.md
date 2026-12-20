@@ -12,3 +12,4 @@
 - Grading checked on the server: partial credit or all or nothing, with countback across tries. Optionally, Check marks unfinished puzzles so tries, hints and penalties are used.
 - Review with a tick or cross on each piece, and the finished picture as the correct answer.
 - Moodle XML import and export, backup and restore, and example questions.
+- Moodle Playground demo: `blueprint.json` sets up a quiz of the example questions to try as a student, linked from a badge in the README. It is built by `tools/playground/build.php`.

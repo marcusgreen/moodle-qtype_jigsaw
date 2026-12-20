@@ -22,6 +22,18 @@
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+$string['aieditoroff'] = 'Generating the picture with AI is not shown because generating images is turned off in the {$a} settings.';
+$string['aigenerate'] = 'Generate';
+$string['aigenerated'] = 'Picture generated. Check it, and crop or edit it in the image editor if you need to.';
+$string['aigeneratefailed'] = 'The picture could not be generated. Try again, or change the description.';
+$string['aigenerating'] = 'Generating…';
+$string['aiimage'] = 'Generate the picture with AI';
+$string['aiimage_desc'] = 'Let teachers generate the picture for a jigsaw question with AI, from a description. Generating images must also be turned on, and an AI system chosen, in the {$a} settings.';
+$string['aiimage_help'] = 'Describe the picture you want, then press Generate. It replaces any picture already in the image editor, and you can crop, rotate or undo it there like an uploaded picture. If the description of the picture is empty, your description is put there, so check it. Pictures are made by the site\'s AI provider, so check them before you use them.';
+$string['aiprompt'] = 'Describe the picture';
+$string['aipromptplaceholder'] = 'For example: a farm with a red barn, an apple tree and a sunny sky';
+$string['aipromptrequired'] = 'Describe the picture you want first.';
+$string['aistatusadminonly'] = 'Only site administrators see this.';
 $string['allowfreerotation'] = 'Rotate pieces';
 $string['allowfreerotation_help'] = 'Pieces start turned at any angle, and students must turn them the right way up. A piece counts as the right way up when it is within 15° of upright.';
 $string['allowrotation'] = 'Rotate pieces';

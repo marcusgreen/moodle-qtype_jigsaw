@@ -85,6 +85,18 @@ if ($ADMIN->fulltree) {
         0
     ));
 
+    // Generating the picture with AI also needs the image editor to allow it.
+    $editorsettings = html_writer::link(
+        new moodle_url('/admin/settings.php', ['section' => 'local_imageeditor']),
+        get_string('pluginname', 'local_imageeditor')
+    );
+    $settings->add(new admin_setting_configcheckbox(
+        'qtype_jigsaw/aiimage',
+        new lang_string('aiimage', 'qtype_jigsaw'),
+        new lang_string('aiimage_desc', 'qtype_jigsaw', $editorsettings),
+        0
+    ));
+
     $settings->add(new admin_setting_configcheckbox(
         'qtype_jigsaw/freerotation',
         new lang_string('freerotation', 'qtype_jigsaw'),

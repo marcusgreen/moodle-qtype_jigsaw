@@ -16,6 +16,7 @@ User documentation, with screenshots: [docs/userdocs.md](docs/userdocs.md)
 
 - Moodle 4.5 or later.
 - [`local_imageeditor`](https://github.com/marcusgreen/moodle-local_imageeditor) version 2026121700 or later, which provides the image editor in the question form.
+- Optional: an AI provider that can generate images, to generate pictures with AI.
 
 ## Installation
 
@@ -26,6 +27,7 @@ Install `local_imageeditor` first. Then place the files in `question/type/jigsaw
 ### For teachers
 
 - **One picture**, added with the image editor: upload or drop it, then crop, rotate or flip it. It is kept at up to 1200 pixels on its longest side.
+- **Optionally, generate the picture with AI** from a description, if the site turns it on. It uses the image editor's AI support (the core AI subsystem or `local_ai_manager`).
 - **2 to 8 rows and columns** of pieces, up to a site limit (36 pieces by default).
 - **Jigsaw pieces** with tabs, or **square tiles**.
 - **Rotation**: pieces can start turned round, so students must turn them the right way up. Quarter turns by default, or 15° steps with the site's free rotation setting.
@@ -53,7 +55,7 @@ The response is one field per piece, `x,y,r`: where its top left is, as a fracti
 
 ## Site settings
 
-*Site administration > Plugins > Question types > Jigsaw* has defaults for new questions (rows, columns, piece style, snap distance, rotation and checking unfinished puzzles), the most pieces a question may have, and **Free rotation**.
+*Site administration > Plugins > Question types > Jigsaw* has defaults for new questions (rows, columns, piece style, snap distance, rotation and checking unfinished puzzles), the most pieces a question may have, **Generate the picture with AI** (off by default; it also needs AI images turned on in the image editor settings) and **Free rotation**.
 
 ## Example questions
 

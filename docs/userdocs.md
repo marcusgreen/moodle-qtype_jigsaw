@@ -21,6 +21,13 @@ Add a question in the question bank or a quiz and choose **Jigsaw**. As well as 
 |---|---|
 | **Picture** | The picture to cut up. Upload or drop an image into the image editor, crop, rotate or flip it if you need to, and press **Save** in the editor. The picture is kept at up to 1200 pixels on its longest side. |
 | **Description of the picture** | Describes the finished picture, for students who use a screen reader. It is also shown with the correct answer. Required. |
+| **Generate the picture with AI** | Only if the site allows it: see below. |
+
+#### Generating the picture with AI
+
+If your site has turned it on, you can describe a picture and press **Generate** to have the site's AI provider draw it. The picture goes into the image editor, replacing any picture there, and you can crop, rotate or undo it like an uploaded one. If **Description of the picture** is empty, your description is put there: check that it describes the finished picture well. Always check AI pictures before you use them.
+
+The first time, you may be asked to accept the site's AI policy.
 
 Pictures with clear, different areas make the best puzzles: a farm with a barn, a tree and a fence is easier to put together than a field of grass. Very wide or very tall pictures make long, thin pieces.
 
@@ -118,6 +125,7 @@ Either way, pieces snap into place while the student works, so students can see 
 | **Snap distance** | Default snap distance for new questions. |
 | **Rotate pieces** | Default for new questions. |
 | **Check unfinished puzzles** | Default for new questions. |
+| **Generate the picture with AI** | Lets teachers generate the picture with AI. Off by default. Generating images must also be turned on, and an AI system chosen, in the *Image editor* settings, and an AI provider that can generate images must be set up. If this is on but generating cannot work, site administrators see why in the question form. |
 | **Free rotation** | When ticked, pieces turn by 15° at a time and start at any of those angles, instead of in quarter turns. This applies to every question that rotates pieces. |
 
 ## Example questions

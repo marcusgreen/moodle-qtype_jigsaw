@@ -62,6 +62,8 @@ class qtype_jigsaw_edit_form extends question_edit_form {
         $mform->addRule('imagealt', null, 'required', null, 'client');
         $mform->addHelpButton('imagealt', 'imagealt', 'qtype_jigsaw');
 
+        $this->definition_ai_image($mform);
+
         $mform->addElement('header', 'puzzleheader', get_string('puzzleheader', 'qtype_jigsaw'));
         $mform->setExpanded('puzzleheader');
 
@@ -136,6 +138,82 @@ class qtype_jigsaw_edit_form extends question_edit_form {
 
         $this->add_combined_feedback_fields(true);
         $this->add_interactive_settings(true, true);
+    }
+
+    /**
+     * A row to generate the picture with AI, if the site allows it: what to
+     * draw, and a button. ai_image.js does the generating, through the image
+     * editor; nothing here is saved.
+     *
+     * The row is only there when the jigsaw setting is on and the image editor
+     * can generate images here. When the jigsaw setting is on but the image
+     * editor cannot, site admins are told why.
+     *
+     * @param MoodleQuickForm $mform
+     */
+    protected function definition_ai_image($mform): void {
+        global $PAGE, $USER;
+        if (!get_config('qtype_jigsaw', 'aiimage')) {
+            return;
+        }
+        $imageeditor = \local_imageeditor\imageeditor::class;
+        $status = $imageeditor::get_ai_status($this->context);
+        if (!$status->available) {
+            if (is_siteadmin() && $status->reason) {
+                if ($status->reason === $imageeditor::AI_SETTING_OFF) {
+                    // Turned on here, but not in the image editor, which does the generating.
+                    $url = new moodle_url('/admin/settings.php', ['section' => 'local_imageeditor']);
+                    $link = html_writer::link($url, get_string('pluginname', 'local_imageeditor'));
+                    $message = get_string('aieditoroff', 'qtype_jigsaw', $link);
+                } else {
+                    $url = new moodle_url('/admin/settings.php', ['section' => 'aiprovider']);
+                    $link = html_writer::link($url, get_string('aiproviders', 'core_ai'));
+                    $message = $status->message ?? get_string('aistatus_' . $status->reason, 'local_imageeditor', $link);
+                }
+                $message .= ' ' . get_string('aistatusadminonly', 'qtype_jigsaw');
+                $label = get_string('aiimage', 'qtype_jigsaw');
+                $mform->addElement('static', 'aiimagestatus', $label, html_writer::div($message, 'text-muted'));
+            }
+            return;
+        }
+
+        $group = [
+            $mform->createElement('text', 'aiprompt', get_string('aiprompt', 'qtype_jigsaw'), [
+                'size' => 40,
+                'maxlength' => 1000,
+                'placeholder' => get_string('aipromptplaceholder', 'qtype_jigsaw'),
+                'aria-label' => get_string('aiprompt', 'qtype_jigsaw'),
+            ]),
+            $mform->createElement(
+                'button',
+                'aigenerate',
+                get_string('aigenerate', 'qtype_jigsaw'),
+                $status->disabled ? ['disabled' => 'disabled'] : []
+            ),
+        ];
+        $mform->addGroup($group, 'aiimagegroup', get_string('aiimage', 'qtype_jigsaw'), ' ', false);
+        $mform->setType('aiprompt', PARAM_TEXT);
+        $mform->addHelpButton('aiimagegroup', 'aiimage', 'qtype_jigsaw');
+        if ($status->disabled) {
+            $mform->addElement('static', 'aiimagelimit', '', html_writer::div(format_string($status->disabled), 'text-danger'));
+        }
+        $backend = \local_imageeditor\ai\backend::get();
+        if ($backend instanceof \local_imageeditor\ai\local_ai_manager) {
+            // The data sharing notice and quota of local_ai_manager.
+            $widgets = html_writer::div('', '', ['data-qtype-jigsaw' => 'aiinfobox']) .
+                html_writer::div('', '', ['data-qtype-jigsaw' => 'aiquota']);
+            $mform->addElement('static', 'aiimageinfo', '', $widgets);
+            $infobox = [$imageeditor::COMPONENT, $USER->id, '[data-qtype-jigsaw="aiinfobox"]', ['imggen']];
+            $PAGE->requires->js_call_amd('local_ai_manager/infobox', 'renderInfoBox', $infobox);
+            $quota = ['[data-qtype-jigsaw="aiquota"]', ['imggen']];
+            $PAGE->requires->js_call_amd('local_ai_manager/userquota', 'renderUserQuota', $quota);
+        }
+        $PAGE->requires->js_call_amd('qtype_jigsaw/ai_image', 'init', [
+            $mform->getAttribute('id'),
+            $this->context->id,
+            $backend->get_name(),
+            qtype_jigsaw::IMAGE_MAX_SIZE,
+        ]);
     }
 
     #[\Override]

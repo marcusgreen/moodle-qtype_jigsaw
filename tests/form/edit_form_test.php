@@ -176,4 +176,69 @@ final class edit_form_test extends \advanced_testcase {
         $this->assertStringContainsString('data-region="jigsaw-preview"', $html);
         $this->assertStringContainsString('data-action="changeshapes"', $html);
     }
+
+    /**
+     * Stand in for the AI manager, with one provider that can generate images.
+     */
+    protected function set_up_ai_provider(): void {
+        $action = \core_ai\aiactions\generate_image::class;
+        $provider = new \aiprovider_openai\provider(
+            enabled: true,
+            name: 'Test images',
+            config: json_encode(['apikey' => 'test']),
+            actionconfig: json_encode([$action => ['enabled' => true, 'settings' => ['model' => 'dall-e-3']]]),
+            id: 1,
+        );
+        $manager = $this->createMock(\core_ai\manager::class);
+        $manager->method('get_providers_for_actions')->willReturn([$action => [$provider]]);
+        $manager->method('is_action_enabled')->willReturn(true);
+        $manager->method('is_action_available')->willReturn(true);
+        $manager->method('is_action_enabled_in_context')->willReturn(true);
+        \core\di::set(\core_ai\manager::class, $manager);
+    }
+
+    public function test_no_ai_row_unless_turned_on_for_jigsaw(): void {
+        [$form] = $this->get_form();
+        set_config('aigenerateimage', 1, 'local_imageeditor');
+        $this->set_up_ai_provider();
+        $html = $form->render();
+
+        $this->assertStringNotContainsString('id="id_aiprompt"', $html);
+        $this->assertStringNotContainsString(get_string('aiimage', 'qtype_jigsaw'), $html);
+    }
+
+    public function test_ai_row_when_available(): void {
+        $this->resetAfterTest();
+        set_config('aiimage', 1, 'qtype_jigsaw');
+        set_config('aigenerateimage', 1, 'local_imageeditor');
+        $this->set_up_ai_provider();
+        [$form] = $this->get_form();
+        $html = $form->render();
+
+        $this->assertStringContainsString('id="id_aiprompt"', $html);
+        $this->assertStringContainsString('id="id_aigenerate"', $html);
+        $this->assertStringContainsString(get_string('aiimage', 'qtype_jigsaw'), $html);
+    }
+
+    public function test_admins_told_when_image_editor_ai_is_off(): void {
+        $this->resetAfterTest();
+        set_config('aiimage', 1, 'qtype_jigsaw');
+        [$form] = $this->get_form();
+        $html = $form->render();
+
+        $this->assertStringNotContainsString('id="id_aiprompt"', $html);
+        $this->assertStringContainsString('generating images is turned off in the', $html);
+        $this->assertStringContainsString(get_string('aistatusadminonly', 'qtype_jigsaw'), $html);
+    }
+
+    public function test_admins_told_when_there_is_no_ai_provider(): void {
+        $this->resetAfterTest();
+        set_config('aiimage', 1, 'qtype_jigsaw');
+        set_config('aigenerateimage', 1, 'local_imageeditor');
+        [$form] = $this->get_form();
+        $html = $form->render();
+
+        $this->assertStringNotContainsString('id="id_aiprompt"', $html);
+        $this->assertStringContainsString('no AI provider is enabled for image generation', $html);
+    }
 }

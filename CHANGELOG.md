@@ -3,6 +3,7 @@
 ## 0.1 (in development)
 
 - Question form with the picture (from `local_imageeditor`, saved at up to 1200 pixels), its description, rows and columns, piece style, rotation, snap distance, guide, grading, combined feedback and hints. Site defaults and a limit on the number of pieces.
+- Optional AI generation of the picture from a description, through the image editor, turned on in the site settings.
 - Live preview of the cut in the form, from the same code as the question, with a button for new tab shapes.
 - Puzzle drawn by the server as SVG, with jigsaw pieces or square tiles cut from a seed saved with the question.
 - Drag, snap and turn pieces with a mouse, finger or pen; a rotate handle; double-click or double-tap to turn; choose a piece and click a square to place it; Reset.

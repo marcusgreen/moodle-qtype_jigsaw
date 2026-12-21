@@ -25,6 +25,7 @@ The demo logins are `student` / `test` and `admin` / `test`. The site is set up 
 - Moodle 4.5 or later.
 - [`local_imageeditor`](https://github.com/marcusgreen/moodle-local_imageeditor) version 2026121700 or later, which provides the image editor in the question form.
 - Optional: an AI provider that can generate images, to generate pictures with AI.
+- Optional: [`local_confetti`](https://github.com/marcusgreen/moodle-local_confetti) version 2026122100 or later, to throw confetti when a puzzle is finished.
 
 ## Installation
 
@@ -44,6 +45,7 @@ Install `local_imageeditor` first. Then place the files in `question/type/jigsaw
 - **A live preview** of the cut in the form, with a button for new tab shapes. The shapes stay the same each time the question is saved.
 - **Partial credit** for each piece in place, or **all or nothing**.
 - **Check unfinished puzzles**: choose whether Check in interactive mode marks a partly solved puzzle, so tries, hints and penalties are used, or waits until the puzzle is finished.
+- **Confetti** when a student finishes the puzzle, in a style chosen for each question, if the optional [Confetti plugin](https://github.com/marcusgreen/moodle-local_confetti) (`local_confetti`) is installed.
 - Combined feedback, hints that show how many pieces are in place and send the rest back to the trays, Moodle XML import and export, and backup and restore.
 
 ### For students

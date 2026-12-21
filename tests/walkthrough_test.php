@@ -327,4 +327,81 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         $this->assertMatchesRegularExpression($field('p1', $response['p1']), $html);
         $this->assertMatchesRegularExpression($field('p8', $this->question->format_piece($this->question->scatter[8])), $html);
     }
+
+    /**
+     * Render the current question and return the JavaScript the page will run.
+     *
+     * @return string
+     */
+    protected function render_and_get_page_js(): string {
+        global $PAGE;
+        $PAGE->set_url('/question/type/jigsaw/test.php');
+        $this->quba->render_question($this->slot, $this->displayoptions);
+        return $PAGE->requires->get_end_code();
+    }
+
+    /**
+     * Skip the test if local_confetti, which throws the confetti, is not installed.
+     */
+    protected function require_local_confetti(): void {
+        if (!\qtype_jigsaw::confetti_available()) {
+            $this->markTestSkipped('local_confetti is not installed.');
+        }
+    }
+
+    /**
+     * Finish the puzzle with Check in interactive mode.
+     *
+     * @param array $properties question properties to change.
+     */
+    protected function finish_with_check(array $properties): void {
+        $this->require_local_confetti();
+        $this->start('interactive', $properties);
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(9));
+        $this->check_current_state(question_state::$gradedright);
+    }
+
+    public function test_confetti_thrown_when_puzzle_finished(): void {
+        $this->resetAfterTest();
+        $this->finish_with_check(['confetti' => 'snow']);
+        $js = $this->render_and_get_page_js();
+        $this->assertStringContainsString('local_confetti/confetti', $js);
+        $this->assertStringContainsString('snow', $js);
+    }
+
+    public function test_confetti_text_comes_from_the_question(): void {
+        $this->resetAfterTest();
+        $this->finish_with_check(['confetti' => 'text', 'confettitext' => 'Ho ho ho']);
+        $this->assertStringContainsString('Ho ho ho', $this->render_and_get_page_js());
+    }
+
+    public function test_no_confetti_when_question_has_none(): void {
+        $this->resetAfterTest();
+        $this->finish_with_check(['confetti' => '']);
+        $this->assertStringNotContainsString('local_confetti/confetti', $this->render_and_get_page_js());
+    }
+
+    public function test_no_confetti_for_unfinished_puzzle(): void {
+        $this->resetAfterTest();
+        $this->require_local_confetti();
+        $this->start('interactive', ['confetti' => 'snow']);
+        $this->process_submission(['-submit' => 1] + $this->response_with_pieces_in_place(5));
+        $this->assertStringNotContainsString('local_confetti/confetti', $this->render_and_get_page_js());
+    }
+
+    public function test_no_confetti_when_reviewed_later(): void {
+        $this->resetAfterTest();
+        $this->finish_with_check(['confetti' => 'snow']);
+        $step = $this->quba->get_question_attempt($this->slot)->get_last_step();
+        $timecreated = new \ReflectionProperty(\question_attempt_step::class, 'timecreated');
+        $timecreated->setValue($step, time() - \qtype_jigsaw_renderer::JUST_MARKED_WINDOW - 1);
+        $this->assertStringNotContainsString('local_confetti/confetti', $this->render_and_get_page_js());
+    }
+
+    public function test_no_confetti_when_correctness_hidden(): void {
+        $this->resetAfterTest();
+        $this->finish_with_check(['confetti' => 'snow']);
+        $this->displayoptions->correctness = \question_display_options::HIDDEN;
+        $this->assertStringNotContainsString('local_confetti/confetti', $this->render_and_get_page_js());
+    }
 }

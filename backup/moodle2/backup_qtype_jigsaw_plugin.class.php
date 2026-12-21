@@ -49,7 +49,7 @@ class backup_qtype_jigsaw_plugin extends backup_qtype_plugin {
             'correctfeedback', 'correctfeedbackformat',
             'partiallycorrectfeedback', 'partiallycorrectfeedbackformat',
             'incorrectfeedback', 'incorrectfeedbackformat',
-            'shownumcorrect',
+            'shownumcorrect', 'confetti', 'confettitext',
         ]);
         $pluginwrapper->add_child($options);
         $options->set_source_table('question_jigsaw', ['questionid' => backup::VAR_PARENTID]);

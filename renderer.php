@@ -37,6 +37,12 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
     /** Board size used when the picture is missing. */
     const DEFAULT_BOARD_SIZE = 600;
 
+    /**
+     * Seconds after grading during which the response counts as just marked,
+     * so confetti is thrown. Reviewing later is quiet.
+     */
+    const JUST_MARKED_WINDOW = 30;
+
 
     #[\Override]
     public function formulation_and_controls(question_attempt $qa, question_display_options $options) {
@@ -137,7 +143,30 @@ class qtype_jigsaw_renderer extends qtype_with_combined_feedback_renderer {
         if ($qa->get_state() == question_state::$invalid) {
             $output .= html_writer::div($question->get_validation_error($response), 'validationerror');
         }
+        $this->throw_confetti($qa, $options);
         return $output;
+    }
+
+    /**
+     * Throw confetti for a finished puzzle, straight after it is marked, if
+     * the question has it turned on and local_confetti is installed.
+     * Reviewing the attempt later is quiet.
+     *
+     * @param question_attempt $qa
+     * @param question_display_options $options
+     */
+    protected function throw_confetti(question_attempt $qa, question_display_options $options): void {
+        $question = $qa->get_question();
+        if (
+            $question->confetti === ''
+            || !qtype_jigsaw::confetti_available()
+            || !$options->correctness
+            || $qa->get_state() !== question_state::$gradedright
+            || $qa->get_last_step()->get_timecreated() < time() - self::JUST_MARKED_WINDOW
+        ) {
+            return;
+        }
+        \local_confetti\api::throw_confetti($question->confetti, $question->confettitext, $this->page);
     }
 
     /**

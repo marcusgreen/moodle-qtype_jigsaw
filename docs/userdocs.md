@@ -43,6 +43,7 @@ Pictures with clear, different areas make the best puzzles: a farm with a barn, 
 | **Preview** | Shows how the picture will be cut. See below. |
 | **Grading** | **Partial credit** gives a share of the mark for each piece in its place. **All or nothing** gives the mark only when every piece is in place. |
 | **Check unfinished puzzles** | Whether Check marks a puzzle that is not finished. See [Checking unfinished puzzles](#checking-unfinished-puzzles). |
+| **Throw confetti** | The confetti thrown once when a student finishes the puzzle with every piece in place, straight after it is marked: **Realistic**, **Fireworks**, **Snow**, **School pride**, **Emoji** or **Text**, or **No confetti**. With **Text**, put the text or emoji in **Confetti text**, for example ⭐ or *Well done!* **Show Preview** shows it before you save. Confetti is not shown to students whose device asks for reduced motion. This setting is only there when the [Confetti plugin](https://github.com/marcusgreen/moodle-local_confetti) (`local_confetti`) is installed. |
 
 #### Preview
 

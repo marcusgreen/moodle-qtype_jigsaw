@@ -68,7 +68,18 @@ class qtype_jigsaw extends question_type {
             'gradingmode',
             'checkpartial',
             'imagealt',
+            'confetti',
+            'confettitext',
         ];
+    }
+
+    /**
+     * Whether confetti can be thrown: local_confetti, which throws it, is installed.
+     *
+     * @return bool
+     */
+    public static function confetti_available(): bool {
+        return class_exists(\local_confetti\api::class);
     }
 
     /**
@@ -210,6 +221,12 @@ class qtype_jigsaw extends question_type {
         }
         $formdata->allowrotation = empty($formdata->allowrotation) ? 0 : 1;
         $formdata->checkpartial = empty($formdata->checkpartial) ? 0 : 1;
+        // Questions made without the form, for example by a generator, have no confetti.
+        $formdata->confetti = clean_param($formdata->confetti ?? '', PARAM_ALPHANUMEXT);
+        $formdata->confettitext = core_text::substr(trim($formdata->confettitext ?? ''), 0, 255);
+        if (self::confetti_available() && !\local_confetti\api::is_preset($formdata->confetti)) {
+            $formdata->confetti = '';
+        }
 
         parent::save_question_options($formdata);
 
@@ -307,6 +324,9 @@ class qtype_jigsaw extends question_type {
             $question->$field = $format->getpath($data, ['#', $field, 0, '#'], $default);
         }
         $question->imagealt = $format->getpath($data, ['#', 'imagealt', 0, '#', 'text', 0, '#'], '', true);
+        // Files from before jigsaws had confetti get none, as they had then.
+        $question->confetti = $format->getpath($data, ['#', 'confetti', 0, '#'], '');
+        $question->confettitext = $format->getpath($data, ['#', 'confettitext', 0, '#'], '', true);
 
         $filexml = $format->getpath($data, ['#', 'jigsawimage', 0, '#', 'file'], []);
         if ($filexml) {
@@ -331,7 +351,7 @@ class qtype_jigsaw extends question_type {
         $options = $question->options;
         $output = '';
         $fields = ['numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance', 'showguide', 'shapeseed', 'gradingmode',
-            'checkpartial'];
+            'checkpartial', 'confetti', 'confettitext'];
         foreach ($fields as $field) {
             $output .= "    <{$field}>" . s($options->$field) . "</{$field}>\n";
         }

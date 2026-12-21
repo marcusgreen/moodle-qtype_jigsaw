@@ -112,6 +112,44 @@ final class questiontype_test extends \advanced_testcase {
         $this->assertSame(0.3, $definition->snaptolerance);
     }
 
+    public function test_confetti_saved(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$none] = $this->create_question();
+        [$own] = $this->create_question(['confetti' => 'text', 'confettitext' => ' Ho ho ho ']);
+
+        $this->assertSame('', $DB->get_field('question_jigsaw', 'confetti', ['questionid' => $none->id]));
+        $loaded = \question_bank::load_question($own->id);
+        $this->assertSame('text', $loaded->confetti);
+        $this->assertSame('Ho ho ho', $loaded->confettitext);
+    }
+
+    public function test_unknown_confetti_preset_is_not_saved(): void {
+        global $DB;
+        if (!\qtype_jigsaw::confetti_available()) {
+            $this->markTestSkipped('local_confetti is not installed.');
+        }
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$question] = $this->create_question(['confetti' => 'glitterbomb']);
+        $this->assertSame('', $DB->get_field('question_jigsaw', 'confetti', ['questionid' => $question->id]));
+    }
+
+    public function test_import_of_old_xml_has_no_confetti(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        [$question] = $this->create_question(['confetti' => 'snow']);
+        // XML from before jigsaws had confetti.
+        $xml = preg_replace('~\s*<confetti(text)?>[^<]*</confetti(text)?>~', '', $this->export_question($question->id));
+        $this->assertStringNotContainsString('<confetti>', $xml);
+
+        [$imported] = (new \qformat_xml())->readquestions(explode("\n", $xml));
+        $this->assertSame('jigsaw', $imported->qtype);
+        $this->assertSame('', $imported->confetti);
+        $this->assertSame('', $imported->confettitext);
+    }
+
     public function test_shape_seed_kept_unless_new_shapes_asked_for(): void {
         global $DB;
         $this->resetAfterTest();
@@ -159,9 +197,12 @@ final class questiontype_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        [$question] = $this->create_question(['numcols' => 4, 'gradingmode' => \qtype_jigsaw_question::GRADING_ALL_OR_NOTHING]);
+        [$question] = $this->create_question(['numcols' => 4, 'gradingmode' => \qtype_jigsaw_question::GRADING_ALL_OR_NOTHING,
+            'confetti' => 'text', 'confettitext' => '⭐']);
         $xml = $this->export_question($question->id);
         $this->assertStringContainsString('<numcols>4</numcols>', $xml);
+        $this->assertStringContainsString('<confetti>text</confetti>', $xml);
+        $this->assertStringContainsString('<confettitext>⭐</confettitext>', $xml);
         $this->assertStringContainsString('<jigsawimage>', $xml);
         $xmlfile = make_request_directory() . '/question.xml';
         file_put_contents($xmlfile, $xml);
@@ -186,7 +227,8 @@ final class questiontype_test extends \advanced_testcase {
         $old = \question_bank::load_question_data($question->id);
         foreach (
             ['numrows', 'numcols', 'piecestyle', 'allowrotation', 'snaptolerance', 'showguide', 'shapeseed',
-                'gradingmode', 'checkpartial', 'imagealt', 'partiallycorrectfeedback', 'shownumcorrect'] as $field
+                'gradingmode', 'checkpartial', 'imagealt', 'partiallycorrectfeedback', 'shownumcorrect', 'confetti',
+                'confettitext'] as $field
         ) {
             $this->assertEquals($old->options->$field, $new->options->$field, $field);
         }

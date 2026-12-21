@@ -25,6 +25,8 @@
         <FIELD NAME="incorrectfeedback" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="incorrectfeedbackformat" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="shownumcorrect" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Whether to show the number of correct pieces in the feedback."/>
+        <FIELD NAME="confetti" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="The confetti preset thrown when the puzzle is finished, or empty for no confetti."/>
+        <FIELD NAME="confettitext" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="The text or emoji thrown by the text confetti preset."/>
       </FIELDS>
       <KEYS>
         <KEY NAME="primary" TYPE="primary" FIELDS="id"/>

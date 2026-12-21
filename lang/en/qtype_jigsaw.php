@@ -52,6 +52,11 @@ $string['checkpartial_help'] = 'Without this, Check does nothing until every pie
 
 With this, Check marks the puzzle as it is, as soon as any piece has moved. Each Check uses a try, the hints are shown, and the penalty applies to later tries.';
 $string['checkpartial_setting'] = 'Default for new questions: whether Check marks a puzzle that is not finished, so that tries, hints and penalties are used.';
+$string['confetti'] = 'Throw confetti';
+$string['confetti_help'] = 'Confetti to throw when a student finishes this puzzle with every piece in place. It is thrown once, straight after the puzzle is marked, and not for students whose device asks for reduced motion. Fireworks and School pride last 15 seconds. This needs the Confetti plugin (local_confetti).';
+$string['confettinone'] = 'No confetti';
+$string['confettitext'] = 'Confetti text';
+$string['confettitext_help'] = 'The text or emoji to throw, for example ⭐ or Well done! If it is empty, ordinary confetti is thrown.';
 $string['correctanswer'] = 'The completed picture:';
 $string['errornoimage'] = 'Add a picture to cut into pieces.';
 $string['errorsize'] = 'Choose the number of rows and columns.';

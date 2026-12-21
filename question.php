@@ -91,6 +91,10 @@ class qtype_jigsaw_question extends question_graded_automatically_with_countback
     public $checkpartial = false;
     /** @var string description of the finished picture. */
     public $imagealt;
+    /** @var string the confetti preset thrown when the puzzle is finished, or '' for no confetti. */
+    public $confetti = '';
+    /** @var string the text or emoji thrown by the text confetti preset. */
+    public $confettitext = '';
 
     /** @var string feedback for a correct response. */
     public $correctfeedback;

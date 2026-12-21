@@ -55,6 +55,9 @@ class restore_qtype_jigsaw_plugin extends restore_qtype_plugin {
         $oldquestionid = $this->get_old_parentid('question');
         if ($this->get_mappingid('question_created', $oldquestionid)) {
             $data->questionid = $this->get_new_parentid('question');
+            // Backups from before confetti was set for each question have none.
+            $data->confetti = $data->confetti ?? '';
+            $data->confettitext = $data->confettitext ?? '';
             $newitemid = $DB->insert_record('question_jigsaw', $data);
             $this->set_mapping('question_jigsaw', $oldid, $newitemid);
         }

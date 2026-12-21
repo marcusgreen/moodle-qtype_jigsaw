@@ -136,8 +136,43 @@ class qtype_jigsaw_edit_form extends question_edit_form {
         $mform->setDefault('checkpartial', $config->checkpartial ?? 0);
         $mform->addHelpButton('checkpartial', 'checkpartial', 'qtype_jigsaw');
 
+        $this->definition_confetti($mform);
+
         $this->add_combined_feedback_fields(true);
         $this->add_interactive_settings(true, true);
+    }
+
+    /**
+     * The confetti thrown when the puzzle is finished, with a preview. Only
+     * offered when local_confetti, which throws it, is installed. Otherwise
+     * the saved choice is kept, so it is not lost if local_confetti is
+     * removed for a while.
+     *
+     * @param MoodleQuickForm $mform
+     */
+    protected function definition_confetti($mform): void {
+        if (!qtype_jigsaw::confetti_available()) {
+            $mform->addElement('hidden', 'confetti', '');
+            $mform->setType('confetti', PARAM_ALPHANUMEXT);
+            $mform->addElement('hidden', 'confettitext', '');
+            $mform->setType('confettitext', PARAM_TEXT);
+            return;
+        }
+        $api = \local_confetti\api::class;
+
+        $options = ['' => get_string('confettinone', 'qtype_jigsaw')] + $api::get_presets();
+        $mform->addElement('select', 'confetti', get_string('confetti', 'qtype_jigsaw'), $options);
+        $mform->addHelpButton('confetti', 'confetti', 'qtype_jigsaw');
+        $mform->setDefault('confetti', '');
+
+        $mform->addElement('text', 'confettitext', get_string('confettitext', 'qtype_jigsaw'), ['size' => 10]);
+        $mform->setType('confettitext', PARAM_TEXT);
+        $mform->addHelpButton('confettitext', 'confettitext', 'qtype_jigsaw');
+        $mform->hideIf('confettitext', 'confetti', 'neq', 'text');
+
+        $button = $api::get_preview_button('confetti', 'confettitext', 'id_confettipreview');
+        $mform->addElement('static', 'confettipreview', '', $button);
+        $mform->hideIf('confettipreview', 'confetti', 'eq', '');
     }
 
     /**

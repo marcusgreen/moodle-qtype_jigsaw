@@ -42,5 +42,27 @@ function xmldb_qtype_jigsaw_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026121709, 'qtype', 'jigsaw');
     }
 
+    if ($oldversion < 2026122100) {
+        // Confetti for a finished puzzle. Existing questions have none, as before.
+        $table = new xmldb_table('question_jigsaw');
+        $field = new xmldb_field('confetti', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, null, 'shownumcorrect');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        $field = new xmldb_field('confettitext', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null, 'confetti');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026122100, 'qtype', 'jigsaw');
+    }
+
+    if ($oldversion < 2026122101) {
+        // Confetti comes from local_confetti now, so it has no site settings here.
+        foreach (['confetti', 'confettipreset', 'confettitext'] as $name) {
+            unset_config($name, 'qtype_jigsaw');
+        }
+        upgrade_plugin_savepoint(true, 2026122101, 'qtype', 'jigsaw');
+    }
+
     return true;
 }
